@@ -33,3 +33,9 @@ class SupportTeam(StrEnum):
     TECHNICAL = "technical"
     ACCOUNTS = "accounts"
     GENERAL = "general"
+
+
+class Sentiment(StrEnum):
+    POSITIVE = "positive"
+    NEUTRAL = "neutral"
+    NEGATIVE = "negative"

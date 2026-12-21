@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 2: Backend foundations (complete). Next: Phase 3, LLM integration.
+Phase 3: LLM integration (complete, pending live check on Mac). Next: Phase 4, RAG.
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -26,6 +26,21 @@ concepts. Each chunk ends with a concepts list.
 - Domain exceptions mapped to HTTP codes in one place (`app/main.py`)
 - 20 tests against a real Postgres test DB, each test rolled back
 
+### Phase 3: LLM integration
+- OpenAI SDK 3.74.1, Responses API with strict structured output (`responses.parse`)
+- `LLMClient` protocol + `OpenAILLMClient`: timeouts, SDK retries with backoff,
+  provider errors translated to `LLMUnavailableError` / `LLMOutputError` / `LLMNotConfiguredError`
+- `TicketClassification` schema: category, priority, sentiment, can_automate,
+  requires_human, injection_suspected, confidence, summary, reasoning, extracted facts
+- Deterministic guardrails override the model: refunds, critical priority, low
+  confidence and suspected prompt injection always require a human
+- Prompt-injection defences: ticket wrapped in escaped `<ticket>` tags, explicit
+  "data not instructions" rule, regex backstop
+- Data minimisation: only subject + description sent to OpenAI, `store=False`
+- `POST /tickets/{id}/classify`; on AI failure returns 503/502 and leaves ticket unchanged
+- Token usage, model and prompt version stored with every classification
+- Tests: fake LLM for app logic, real SDK + mocked HTTP for the client, optional live test
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -39,10 +54,16 @@ concepts. Each chunk ends with a concepts list.
 - `alembic.ini`, `alembic/env.py`, `alembic/versions/*`: migrations
 - `tests/conftest.py`: test DB, migrations, rollback-per-test fixtures
 - `tests/test_tickets_api.py`, `tests/test_ticket_workflow.py`, `tests/test_health.py`
+- `app/schemas/classification.py`: LLM output schema
+- `app/services/llm_service.py`: OpenAI wrapper and LLM error types
+- `app/services/classification_service.py`: prompt, guardrails, persistence
+- `tests/fakes.py`, `tests/test_classification_api.py`, `tests/test_llm_service.py`,
+  `tests/test_live_openai.py` (live, opt-in)
+- `pyproject.toml`: pytest configuration (markers)
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
-  sqlalchemy==2.1.10, alembic==1.20.1, psycopg[binary]==3.3.10
+  sqlalchemy==2.1.10, alembic==1.20.1, psycopg[binary]==3.3.10, openai==3.74.1
 - Dev: pytest==9.2.0
 
 ## Useful commands
@@ -53,6 +74,7 @@ concepts. Each chunk ends with a concepts list.
 - New migration from model changes: `alembic revision --autogenerate -m "..."`
 - Run API (dev): `fastapi dev app/main.py` (Swagger: http://127.0.0.1:8000/docs)
 - Run tests: `python -m pytest -v` (creates `support_automation_test` automatically)
+- Live OpenAI test (costs a few cents at most): `RUN_LIVE_LLM_TESTS=1 python -m pytest -m live -v -s`
 
 ## Key decisions
 - Python 3.13, PostgreSQL 17, pgvector in Postgres (no separate vector DB)
@@ -65,9 +87,14 @@ concepts. Each chunk ends with a concepts list.
 - Tests hit a real Postgres (not SQLite): JSONB, constraints and SQL behave as in prod
 - Business rules raise domain exceptions; only `main.py` knows HTTP status codes
 
+- Default model `gpt-5.4-mini` (cheap, current, not deprecated); configurable via `OPENAI_MODEL`
+- Guardrails in code, not in the prompt only: the model suggests, business rules decide
+- Classification is an explicit endpoint for now; automatic pipeline comes in Phase 5
+- Timestamps set in Python: Postgres `now()` is constant within a transaction
+
 ## Outstanding issues
 - No authentication yet (planned: Phase 8, roles agent/admin)
 - No audit log yet (planned with approvals, Phase 5)
 
 ## Next step
-Phase 3: OpenAI API key setup, LLM service, structured classification output, mocked tests.
+Phase 4: embeddings, pgvector knowledge base, document ingestion, retrieval.

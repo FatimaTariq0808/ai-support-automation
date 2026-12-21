@@ -1,0 +1,6 @@
+# Tool configuration only (the app is not packaged).
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: calls real external services (OpenAI); skipped unless explicitly enabled",
+]

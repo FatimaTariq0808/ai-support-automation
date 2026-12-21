@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import TicketServiceDep
+from app.api.deps import ClassificationServiceDep, TicketServiceDep
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 from app.schemas.ticket import (
     TicketAssignment,
@@ -64,3 +64,11 @@ def assign_ticket(
 ) -> TicketRead:
     """Assign a ticket to a support team and, optionally, an individual agent."""
     return TicketRead.model_validate(service.assign(ticket_id, payload))
+
+
+@router.post("/{ticket_id}/classify", response_model=TicketRead)
+def classify_ticket(ticket_id: uuid.UUID, service: ClassificationServiceDep) -> TicketRead:
+    """Run AI classification (category, priority, sentiment, automation/escalation flags,
+    extracted facts). Business guardrails are applied on top of the model's answer.
+    Returns 503 if the AI service is unavailable; the ticket is then left unchanged."""
+    return TicketRead.model_validate(service.classify(ticket_id))

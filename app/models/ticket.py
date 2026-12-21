@@ -1,7 +1,7 @@
 """Ticket ORM model (the `tickets` table)."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import DateTime, Enum, String, Text, func
@@ -23,6 +23,10 @@ def _str_enum(enum_cls: type) -> Enum:
         values_callable=lambda e: [m.value for m in e],
         validate_strings=True,
     )
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
 
 class Ticket(Base):
@@ -47,9 +51,11 @@ class Ticket(Base):
     assigned_team: Mapped[SupportTeam | None] = mapped_column(_str_enum(SupportTeam))
     assigned_agent: Mapped[str | None] = mapped_column(String(64))
 
+    # Timestamps are set in Python (unique per row, even inside one transaction, where
+    # Postgres now() returns the same value); the server default covers raw SQL inserts.
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), default=_utcnow, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, server_default=func.now()
     )

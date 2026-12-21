@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
 
+    # OpenAI. The key is optional at startup so the API (and the tests) run without it;
+    # AI endpoints return 503 until it is set.
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-5.4-mini"
+    openai_timeout_seconds: float = 30.0
+    openai_max_retries: int = 2
+
+    # Below this model confidence, a human must review the classification.
+    classification_min_confidence: float = 0.7
+
     def database_url(self, database: str | None = None) -> str:
         """SQLAlchemy URL for the psycopg (v3) driver. `database` overrides the db name,
         which the tests use to point at a separate test database."""
