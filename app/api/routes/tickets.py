@@ -1,0 +1,66 @@
+"""Ticket HTTP endpoints. Thin: parse input, call the service, shape the output."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+
+from app.api.deps import TicketServiceDep
+from app.models.enums import TicketCategory, TicketPriority, TicketStatus
+from app.schemas.ticket import (
+    TicketAssignment,
+    TicketCreate,
+    TicketList,
+    TicketRead,
+    TicketStatusUpdate,
+)
+
+router = APIRouter(prefix="/tickets", tags=["tickets"])
+
+
+@router.post("", response_model=TicketRead, status_code=status.HTTP_201_CREATED)
+def create_ticket(payload: TicketCreate, service: TicketServiceDep) -> TicketRead:
+    """Submit a new support ticket."""
+    return TicketRead.model_validate(service.create(payload))
+
+
+@router.get("", response_model=TicketList)
+def list_tickets(
+    service: TicketServiceDep,
+    status_filter: Annotated[TicketStatus | None, Query(alias="status")] = None,
+    category: TicketCategory | None = None,
+    priority: TicketPriority | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> TicketList:
+    """List tickets, newest first, with optional filters and pagination."""
+    items, total = service.tickets.list(
+        status=status_filter, category=category, priority=priority, limit=limit, offset=offset
+    )
+    return TicketList(
+        items=[TicketRead.model_validate(t) for t in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/{ticket_id}", response_model=TicketRead)
+def get_ticket(ticket_id: uuid.UUID, service: TicketServiceDep) -> TicketRead:
+    return TicketRead.model_validate(service.get(ticket_id))
+
+
+@router.patch("/{ticket_id}/status", response_model=TicketRead)
+def update_ticket_status(
+    ticket_id: uuid.UUID, payload: TicketStatusUpdate, service: TicketServiceDep
+) -> TicketRead:
+    """Move a ticket through its workflow. Invalid transitions return 409."""
+    return TicketRead.model_validate(service.update_status(ticket_id, payload.status))
+
+
+@router.patch("/{ticket_id}/assignment", response_model=TicketRead)
+def assign_ticket(
+    ticket_id: uuid.UUID, payload: TicketAssignment, service: TicketServiceDep
+) -> TicketRead:
+    """Assign a ticket to a support team and, optionally, an individual agent."""
+    return TicketRead.model_validate(service.assign(ticket_id, payload))

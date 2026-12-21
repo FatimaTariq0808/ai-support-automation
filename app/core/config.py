@@ -1,0 +1,36 @@
+"""Application settings, loaded from environment variables and the .env file."""
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed configuration. Every field can be overridden by an environment variable
+    with the same name (case-insensitive), e.g. POSTGRES_HOST=db."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+
+    postgres_user: str = "support_app"
+    postgres_password: SecretStr = Field(default=SecretStr(""))
+    postgres_db: str = "support_automation"
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+
+    def database_url(self, database: str | None = None) -> str:
+        """SQLAlchemy URL for the psycopg (v3) driver. `database` overrides the db name,
+        which the tests use to point at a separate test database."""
+        return (
+            f"postgresql+psycopg://{self.postgres_user}:"
+            f"{self.postgres_password.get_secret_value()}@"
+            f"{self.postgres_host}:{self.postgres_port}/{database or self.postgres_db}"
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Build settings once and reuse them (reading .env on every call would be wasteful)."""
+    return Settings()

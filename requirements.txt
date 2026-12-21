@@ -1,2 +1,10 @@
-# Web framework (+ uvicorn server, fastapi CLI)
+# Web framework (+ uvicorn server, fastapi CLI, email-validator)
 fastapi[standard]==0.168.4
+
+# Configuration from environment variables / .env
+pydantic-settings==2.16.4
+
+# Database: ORM, migrations, PostgreSQL driver
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.10
