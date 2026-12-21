@@ -1,0 +1,2 @@
+# Web framework (+ uvicorn server, fastapi CLI)
+fastapi[standard]==0.168.4

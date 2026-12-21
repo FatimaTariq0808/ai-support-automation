@@ -1,0 +1,21 @@
+# Virtual environment (like vendor/ or node_modules/)
+.venv/
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Secrets: never commit
+.env
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/

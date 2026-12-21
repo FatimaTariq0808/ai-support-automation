@@ -1,0 +1,4 @@
+# Everything from production...
+-r requirements.txt
+# ...plus development/test tools
+pytest==9.2.0
