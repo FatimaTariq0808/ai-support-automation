@@ -1,13 +1,16 @@
 """Test doubles. FakeLLMClient is NOT an AI: it returns canned answers so we can
 test our own code (prompting, guardrails, persistence, error handling) offline."""
 
+import hashlib
+import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel
 
 from app.schemas.classification import TicketClassification
-from app.services.llm_service import LLMUsage, StructuredResult
+from app.services.llm_service import EmbeddingResult, LLMUsage, StructuredResult
 
 
 def make_classification(**overrides: Any) -> TicketClassification:
@@ -46,3 +49,34 @@ class FakeLLMClient:
             data=self.result,
             usage=LLMUsage(model="fake-model", input_tokens=850, output_tokens=120),
         )
+
+
+_STOPWORDS = {"the", "a", "an", "is", "are", "to", "of", "and", "or", "in", "on", "for", "my", "i", "it", "be", "can", "do", "how", "what", "with", "this", "that"}
+
+
+@dataclass
+class FakeEmbeddingClient:
+    """Deterministic 'bag of words' embeddings: texts sharing words get similar
+    vectors. Crude compared with a real model (no synonyms), but enough to test
+    storage, ranking and filtering without calling OpenAI."""
+
+    dimensions: int = 1536
+    calls: list[list[str]] = field(default_factory=list)
+    error: Exception | None = None
+
+    def embed(self, texts: list[str]) -> EmbeddingResult:
+        self.calls.append(texts)
+        if self.error is not None:
+            raise self.error
+        return EmbeddingResult(
+            vectors=[self._vector(t) for t in texts], model="fake-embedding", input_tokens=10 * len(texts)
+        )
+
+    def _vector(self, text: str) -> list[float]:
+        vector = [0.0] * self.dimensions
+        for word in re.findall(r"[a-z0-9]+", text.lower()):
+            if word not in _STOPWORDS:
+                digest = hashlib.sha256(word.encode()).digest()
+                vector[int.from_bytes(digest[:4], "big") % self.dimensions] += 1.0
+        norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+        return [v / norm for v in vector]

@@ -3,7 +3,7 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.api.routes import tickets
+from app.api.routes import knowledge, tickets
 from app.core.exceptions import ConflictError, NotFoundError
 from app.services.llm_service import (
     LLMError,
@@ -19,6 +19,7 @@ app = FastAPI(
 )
 
 app.include_router(tickets.router)
+app.include_router(knowledge.router)
 
 
 @app.exception_handler(NotFoundError)

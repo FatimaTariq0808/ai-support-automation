@@ -7,7 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.services.classification_service import ClassificationService
-from app.services.llm_service import LLMClient, get_llm_client
+from app.services.knowledge_service import KnowledgeService
+from app.services.llm_service import (
+    EmbeddingClient,
+    LLMClient,
+    get_embedding_client,
+    get_llm_client,
+)
+from app.services.retrieval_service import RetrievalService
 from app.services.ticket_service import TicketService
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -27,3 +34,21 @@ def get_classification_service(
 
 
 ClassificationServiceDep = Annotated[ClassificationService, Depends(get_classification_service)]
+
+
+def get_knowledge_service(
+    db: DbSession, embedder: Annotated[EmbeddingClient, Depends(get_embedding_client)]
+) -> KnowledgeService:
+    return KnowledgeService(db, embedder)
+
+
+KnowledgeServiceDep = Annotated[KnowledgeService, Depends(get_knowledge_service)]
+
+
+def get_retrieval_service(
+    knowledge: KnowledgeServiceDep, llm: Annotated[LLMClient, Depends(get_llm_client)]
+) -> RetrievalService:
+    return RetrievalService(knowledge, llm)
+
+
+RetrievalServiceDep = Annotated[RetrievalService, Depends(get_retrieval_service)]

@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     openai_timeout_seconds: float = 30.0
     openai_max_retries: int = 2
 
+    # Embeddings / RAG. EMBEDDING_DIMENSIONS must match the vector column (migration).
+    openai_embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 1536
+    retrieval_top_k: int = 4
+    retrieval_min_score: float = 0.3
+
     # Below this model confidence, a human must review the classification.
     classification_min_confidence: float = 0.7
 

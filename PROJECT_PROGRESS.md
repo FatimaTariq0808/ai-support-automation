@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 3: LLM integration (complete, pending live check on Mac). Next: Phase 4, RAG.
+Phase 4: Knowledge base and RAG (built, pending live check on Mac). Next: Phase 5, complete support automation.
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -41,6 +41,21 @@ concepts. Each chunk ends with a concepts list.
 - Token usage, model and prompt version stored with every classification
 - Tests: fake LLM for app logic, real SDK + mocked HTTP for the client, optional live test
 
+- Verified live on 2026-12-21: refund ticket classified correctly (883 in / 127 out tokens)
+
+### Phase 4: Knowledge base and RAG
+- Tables `knowledge_documents` and `knowledge_chunks` (pgvector `vector(1536)`, HNSW cosine index)
+- Chunking by Markdown section/paragraph (max ~1200 chars), title + heading prefix per chunk
+- OpenAI embeddings (`text-embedding-3-small`), batched, embed-before-write (no partial docs)
+- Ingestion API (JSON or .md/.txt upload, 1 MB limit), re-ingest by `source` replaces
+- Semantic search with similarity threshold; weak matches dropped
+- Grounded answers: LLM may only use retrieved chunks, must cite chunk IDs; invented
+  citations removed; no valid citation = "not in our documentation"; no LLM call when
+  nothing relevant is found
+- Retrieved documents wrapped in escaped `<document>` tags (injection via documents)
+- 5 fictional Nimbus Cloud articles in `knowledge_base/` + `python -m scripts.seed_knowledge`
+- Tests: fake bag-of-words embedder on real pgvector, fake LLM; live RAG tests opt-in
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -60,10 +75,17 @@ concepts. Each chunk ends with a concepts list.
 - `tests/fakes.py`, `tests/test_classification_api.py`, `tests/test_llm_service.py`,
   `tests/test_live_openai.py` (live, opt-in)
 - `pyproject.toml`: pytest configuration (markers)
+- `app/models/knowledge.py`, `app/models/types.py`: knowledge tables, shared model helpers
+- `app/schemas/knowledge.py`: document, search and grounded-answer schemas
+- `app/services/chunking.py`, `knowledge_service.py`, `retrieval_service.py`: RAG pipeline
+- `app/api/routes/knowledge.py`: `/knowledge/documents`, `/upload`, `/search`, `/ask`
+- `knowledge_base/*.md`: fictional support articles; `scripts/seed_knowledge.py`: loader
+- `tests/test_chunking.py`, `tests/test_knowledge_api.py`
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
-  sqlalchemy==2.1.10, alembic==1.20.1, psycopg[binary]==3.3.10, openai==3.74.1
+  sqlalchemy==2.1.10, alembic==1.20.1, psycopg[binary]==3.3.10, openai==3.74.1,
+  pgvector==0.5.1
 - Dev: pytest==9.2.0
 
 ## Useful commands
@@ -74,7 +96,8 @@ concepts. Each chunk ends with a concepts list.
 - New migration from model changes: `alembic revision --autogenerate -m "..."`
 - Run API (dev): `fastapi dev app/main.py` (Swagger: http://127.0.0.1:8000/docs)
 - Run tests: `python -m pytest -v` (creates `support_automation_test` automatically)
-- Live OpenAI test (costs a few cents at most): `RUN_LIVE_LLM_TESTS=1 python -m pytest -m live -v -s`
+- Seed knowledge base (real embeddings): `python -m scripts.seed_knowledge`
+- Live OpenAI tests (costs a few cents at most): `RUN_LIVE_LLM_TESTS=1 python -m pytest -m live -v -s`
 
 ## Key decisions
 - Python 3.13, PostgreSQL 17, pgvector in Postgres (no separate vector DB)
@@ -92,9 +115,14 @@ concepts. Each chunk ends with a concepts list.
 - Classification is an explicit endpoint for now; automatic pipeline comes in Phase 5
 - Timestamps set in Python: Postgres `now()` is constant within a transaction
 
+- RAG in Postgres (pgvector + HNSW) instead of a vector DB service; cosine similarity
+- Retrieval threshold (`RETRIEVAL_MIN_SCORE`) to avoid feeding weak context to the LLM
+- Citations are verified in code; an uncited answer is never shown as an answer
+
 ## Outstanding issues
 - No authentication yet (planned: Phase 8, roles agent/admin)
 - No audit log yet (planned with approvals, Phase 5)
+- Knowledge endpoints are unauthenticated until Phase 8 (should be admin-only)
 
 ## Next step
-Phase 4: embeddings, pgvector knowledge base, document ingestion, retrieval.
+Phase 5: response generation for tickets (using RAG), routing, human approval, audit trail.
