@@ -18,6 +18,7 @@ from app.services.llm_service import (
     get_embedding_client,
     get_llm_client,
 )
+from tests.conftest import TEST_USER
 from tests.fakes import FakeEmbeddingClient, FakeLLMClient, make_classification
 
 KB = Path(__file__).resolve().parent.parent / "knowledge_base"
@@ -233,14 +234,14 @@ def test_agent_approves_edited_reply(client: TestClient, awaiting: dict[str, Any
     edited = "Hello,\n\nYour refund request is within 14 days and is being reviewed by billing."
 
     response = client.post(
-        f"/approvals/{awaiting['id']}/approve", json={"agent_id": "agent_7", "edited_response": edited}
+        f"/approvals/{awaiting['id']}/approve", json={"edited_response": edited}
     )
 
     assert response.status_code == 200
     assert response.json()["status"] == "resolved"
-    assert response.json()["assigned_agent"] == "agent_7"
+    assert response.json()["assigned_agent"] == TEST_USER
     [message] = client.get(f"/tickets/{awaiting['id']}/messages").json()
-    assert message["body"] == edited and message["sent_by"] == "agent:agent_7"
+    assert message["body"] == edited and message["sent_by"] == f"agent:{TEST_USER}"
     [record] = client.get(f"/tickets/{awaiting['id']}/approvals").json()
     assert record["decision"] == "edited"
     assert record["ai_draft"] == awaiting["ai_response"]  # original AI text kept for audit
@@ -249,7 +250,7 @@ def test_agent_approves_edited_reply(client: TestClient, awaiting: dict[str, Any
 
 def test_agent_rejects_reply(client: TestClient, awaiting: dict[str, Any]) -> None:
     response = client.post(
-        f"/approvals/{awaiting['id']}/reject", json={"agent_id": "agent_7", "reason": "Wrong policy section"}
+        f"/approvals/{awaiting['id']}/reject", json={"reason": "Wrong policy section"}
     )
 
     assert response.json()["status"] == "escalated"
@@ -258,8 +259,8 @@ def test_agent_rejects_reply(client: TestClient, awaiting: dict[str, Any]) -> No
 
 
 def test_cannot_approve_twice(client: TestClient, awaiting: dict[str, Any]) -> None:
-    client.post(f"/approvals/{awaiting['id']}/approve", json={"agent_id": "agent_7"})
-    second = client.post(f"/approvals/{awaiting['id']}/approve", json={"agent_id": "agent_8"})
+    client.post(f"/approvals/{awaiting['id']}/approve", json={})
+    second = client.post(f"/approvals/{awaiting['id']}/approve", json={})
     assert second.status_code == 409
 
 
@@ -267,6 +268,6 @@ def test_cannot_approve_ticket_without_draft(client: TestClient) -> None:
     ticket = client.post("/tickets", json=RESET_TICKET).json()
     client.patch(f"/tickets/{ticket['id']}/status", json={"status": "escalated"})
 
-    response = client.post(f"/approvals/{ticket['id']}/approve", json={"agent_id": "agent_7"})
+    response = client.post(f"/approvals/{ticket['id']}/approve", json={})
 
     assert response.status_code == 409

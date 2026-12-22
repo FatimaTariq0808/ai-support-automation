@@ -11,12 +11,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, select
 
 from app.api.deps import get_ticket_service, get_tracked_llm
+from app.core.auth import get_current_user
 from app.core.logging import JsonFormatter, redact
 from app.main import app
+from app.models.usage import LLMUsageRecord
 from app.schemas.classification import TicketClassification
 from app.services.llm_service import LLMUnavailableError
-from app.models.usage import LLMUsageRecord
-from app.services.usage_service import TrackingLLMClient, UsageRecorder, estimate_cost_usd
+from app.services.usage_service import (
+    TrackingLLMClient,
+    UsageRecorder,
+    estimate_cost_usd,
+)
 from tests.fakes import FakeLLMClient
 from tests.test_automation import RESET_TICKET, ai, low_risk, submit_and_process  # noqa: F401
 
@@ -46,10 +51,12 @@ def test_unexpected_errors_return_generic_500_with_request_id() -> None:
         raise RuntimeError("database password is hunter2")
 
     app.dependency_overrides[get_ticket_service] = broken
+    app.dependency_overrides[get_current_user] = lambda: None
     try:
         response = TestClient(app, raise_server_exceptions=False).get("/tickets")
     finally:
         app.dependency_overrides.pop(get_ticket_service)
+        app.dependency_overrides.pop(get_current_user)
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Internal server error"
@@ -118,7 +125,7 @@ def test_analytics_rates(client: TestClient, ai: FakeLLMClient) -> None:
     submit_and_process(client)  # escalated
     ai.by_schema[TicketClassification] = low_risk(category="refund")
     waiting: dict[str, Any] = submit_and_process(client)  # awaiting approval
-    client.post(f"/approvals/{waiting['id']}/approve", json={"agent_id": "agent_1"})
+    client.post(f"/approvals/{waiting['id']}/approve", json={})
 
     s = client.get("/analytics/summary").json()
 

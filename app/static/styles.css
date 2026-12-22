@@ -35,6 +35,16 @@ p { margin: 0 0 10px; }
 .health .dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
 .health.ok .dot { background: #34d399; } .health.warn .dot { background: #fbbf24; } .health.bad .dot { background: #f87171; }
 
+.sign-out { background: #374151; padding: 5px 10px; font-size: 12px; }
+
+/* sign-in: until then nothing but the login form is visible */
+.signed-out > *:not(.login):not(script) { display: none !important; }
+body:not(.signed-out) .login { display: none; }
+body:not(.is-admin) .admin-only { display: none !important; }
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.login .panel { width: 100%; max-width: 380px; padding: 28px; }
+.login button { width: 100%; margin-bottom: 14px; }
+
 /* layout */
 .view { padding: 18px 20px; max-width: 1500px; margin: 0 auto; }
 .view.stack { display: flex; flex-direction: column; gap: 16px; }

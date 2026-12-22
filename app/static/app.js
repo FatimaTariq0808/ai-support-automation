@@ -2,19 +2,12 @@
 // Nimbus Support agent console. Helpers (el, api, toast, busy, label, timeAgo) live in common.js.
 
 const PAGE_SIZE = 25;
-const state = { selectedId: null, offset: 0, view: "dashboard" };
+const state = { user: null, selectedId: null, offset: 0, view: "dashboard" };
 
-const agentId = () => document.getElementById("agent-id").value.trim();
 const pill = (status) => el("span", { class: `pill st-${status}` }, label("status", status));
 const priority = (p) => el("span", { class: `pr pr-${p ?? "none"}` }, label("priority", p));
 const pct = (x) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)}%`);
 const money = (x) => `$${x < 1 ? x.toFixed(4) : x.toFixed(2)}`;
-
-function requireAgent() {
-  const id = agentId();
-  if (!id) { toast("Enter your agent name in the top right first.", true); return null; }
-  return id;
-}
 
 function fillSelect(select, kind) {
   select.append(...Object.keys(LABELS[kind]).map((code) => el("option", { value: code }, label(kind, code))));
@@ -98,9 +91,11 @@ function renderBars(id, counts, kind, order) {
   if (!total) { box.replaceChildren(el("div", { class: "empty" }, "Nothing in this period yet.")); return; }
   box.replaceChildren(...order.filter((k) => counts[k]).map((k) => el("div", { class: "bar-row" },
     el("span", { class: "bar-label" }, label(kind, k)),
-    el("span", { class: "bar-track" }, el("span", { class: `bar-fill ${kind}-${k}`, style: `width:${(counts[k] / total) * 100}%` })),
+    el("span", { class: "bar-track" }, el("span", { class: `bar-fill ${kind}-${k}`, dataset: { pct: (counts[k] / total) * 100 } })),
     el("span", { class: "bar-count" }, counts[k]),
   )));
+  // Set through the DOM: our Content-Security-Policy blocks inline style attributes.
+  box.querySelectorAll(".bar-fill").forEach((bar) => { bar.style.width = `${bar.dataset.pct}%`; });
 }
 
 // ---------- tickets ----------------------------------------------------------------
@@ -220,18 +215,16 @@ function renderTicket(t, audit, messages, approvals) {
       const reason = el("input", { placeholder: "Why are you rejecting it? (required)", maxlength: "1000", "aria-label": "Reject reason" });
       parts.push(editor, el("div", { class: "actions" },
         el("button", { class: "ok", onclick: (e) => busy(e.target, async () => {
-          const agent = requireAgent(); if (!agent) return;
           const edited = editor.value.trim() !== t.ai_response.trim() ? editor.value.trim() : null;
-          await api(`/approvals/${t.id}/approve`, { method: "POST", json: { agent_id: agent, edited_response: edited } });
+          await api(`/approvals/${t.id}/approve`, { method: "POST", json: { edited_response: edited } });
           toast(edited ? "Your edited reply was sent" : "Reply approved and sent");
           openTicket(t.id);
         }, "Sending…") }, "Approve & send"),
         el("span", { class: "spacer" }),
         reason,
         el("button", { class: "danger", onclick: (e) => busy(e.target, async () => {
-          const agent = requireAgent(); if (!agent) return;
           if (!reason.value.trim()) { toast("Please say why you're rejecting the draft.", true); reason.focus(); return; }
-          await api(`/approvals/${t.id}/reject`, { method: "POST", json: { agent_id: agent, reason: reason.value } });
+          await api(`/approvals/${t.id}/reject`, { method: "POST", json: { reason: reason.value } });
           toast("Draft rejected. The ticket stays open for a manual reply."); openTicket(t.id);
         }) }, "Reject"),
       ));
@@ -291,7 +284,7 @@ function renderManage(t) {
       }) }, "Change status")),
     el("div", { class: "actions" }, team,
       el("button", { class: "secondary", onclick: (e) => busy(e.target, async () => {
-        await api(`/tickets/${t.id}/assignment`, { method: "PATCH", json: { team: team.value, agent_id: agentId() || null } });
+        await api(`/tickets/${t.id}/assignment`, { method: "PATCH", json: { team: team.value, agent_id: state.user.username } });
         toast("Assigned"); openTicket(t.id);
       }) }, "Assign to me"),
       t.assigned_agent ? el("span", { class: "muted small" }, `Currently: ${t.assigned_agent}`) : null),
@@ -356,7 +349,7 @@ async function loadDocuments() {
     const rows = docs.map((d) => el("tr", {},
       el("td", {}, d.title), el("td", { class: "muted" }, d.source), el("td", {}, label("category", d.category)),
       el("td", { class: "num" }, d.chunk_count),
-      el("td", { class: "num" }, el("button", { class: "link danger-text", onclick: (e) => busy(e.target, async () => {
+      el("td", { class: "num" }, el("button", { class: "link danger-text admin-only", onclick: (e) => busy(e.target, async () => {
         if (!confirm(`Remove “${d.title}” from the knowledge base? The AI will no longer use it.`)) return;
         await api(`/knowledge/documents/${d.id}`, { method: "DELETE" }); toast("Article removed"); loadDocuments();
       }) }, "Remove"))));
@@ -417,13 +410,10 @@ document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("c
   const form = document.getElementById("new-ticket");
   form.elements.subject.value = subject; form.elements.description.value = description;
 }));
-const agentInput = document.getElementById("agent-id");
-agentInput.value = localStorage.getItem("agentId") || "agent_1";
-agentInput.addEventListener("change", () => localStorage.setItem("agentId", agentInput.value.trim()));
 
 // Keep lists fresh while the tab is visible (customers submit tickets from the help page).
 setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden || !state.user) return;
   checkHealth();
   if (["dashboard", "queue"].includes(state.view)) refreshCurrent();
   else if (state.view === "tickets") { loadTickets(); refreshQueueCount(); }
@@ -435,7 +425,47 @@ function openFromHash() {
   if (match) openTicket(match[1]);
   return Boolean(match);
 }
-window.addEventListener("hashchange", openFromHash);
+window.addEventListener("hashchange", () => state.user && openFromHash());
 
-checkHealth();
-if (!openFromHash()) show("dashboard");
+// ---------- sign-in ----------------------------------------------------------------
+// The token lives in sessionStorage: it is gone when the tab closes. The server decides
+// what each role may do; hiding admin buttons here is only for convenience.
+const TOKEN_KEY = "supportToken";
+
+function signOut() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  location.reload(); // also wipes customer data from the page
+}
+api.onSignedOut = signOut;
+
+async function startSession(token) {
+  api.token = token;
+  state.user = await api("/auth/me");
+  document.getElementById("who").textContent = `${state.user.display_name} (${state.user.role})`;
+  document.body.classList.toggle("is-admin", state.user.role === "admin");
+  document.body.classList.remove("signed-out");
+  checkHealth();
+  if (!openFromHash()) show("dashboard");
+}
+
+document.getElementById("sign-out").addEventListener("click", signOut);
+document.getElementById("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector("button");
+  const error = document.getElementById("login-error");
+  error.hidden = true;
+  button.disabled = true;
+  try {
+    const { access_token } = await api("/auth/token", { method: "POST", body: new URLSearchParams(new FormData(form)) });
+    sessionStorage.setItem(TOKEN_KEY, access_token);
+    form.reset();
+    await startSession(access_token);
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  } finally { button.disabled = false; }
+});
+
+const savedToken = sessionStorage.getItem(TOKEN_KEY);
+if (savedToken) startSession(savedToken).catch((err) => toast(err.message, true));

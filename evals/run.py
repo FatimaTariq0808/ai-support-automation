@@ -15,8 +15,8 @@ results are percentages, can vary between runs and models, and are compared over
 """
 
 import argparse
-import logging
 import json
+import logging
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path

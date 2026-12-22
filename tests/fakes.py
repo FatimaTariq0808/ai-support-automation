@@ -59,7 +59,8 @@ class FakeLLMClient:
         )
 
 
-_STOPWORDS = {"the", "a", "an", "is", "are", "to", "of", "and", "or", "in", "on", "for", "my", "i", "it", "be", "can", "do", "how", "what", "with", "this", "that"}
+_STOPWORDS = {"the", "a", "an", "is", "are", "to", "of", "and", "or", "in", "on", "for", "my", "i", "it",
+              "be", "can", "do", "how", "what", "with", "this", "that"}
 
 
 @dataclass

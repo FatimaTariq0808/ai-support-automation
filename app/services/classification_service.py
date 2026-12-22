@@ -1,8 +1,8 @@
 """AI ticket classification: prompt building, LLM call, deterministic guardrails."""
 
 import html
-import uuid
 import re
+import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session

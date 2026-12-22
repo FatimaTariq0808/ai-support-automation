@@ -5,7 +5,7 @@ for every workflow tool; n8n only moves data between systems and on a schedule.
 """
 
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -68,7 +68,7 @@ class IntegrationService:
             return ticket, False
 
     def stale_approvals(self, older_than_minutes: int, now: datetime | None = None) -> StaleApprovals:
-        now = now or datetime.now(timezone.utc)
+        now = now or datetime.now(UTC)
         cutoff = now - timedelta(minutes=older_than_minutes)
         rows = self.session.scalars(
             select(Ticket)
@@ -102,7 +102,10 @@ def stale_text(items: list[StaleApproval], older_than_minutes: int) -> str:
     if not items:
         return ""
     lines = [f"⏰ {len(items)} AI draft(s) waiting for approval for more than {_duration(older_than_minutes)}:"]
-    lines += [f"• {i.subject} ({i.team or 'unassigned'}, waiting {_duration(i.waiting_minutes)}) {i.console_url}" for i in items[:10]]
+    lines += [
+        f"• {i.subject} ({i.team or 'unassigned'}, waiting {_duration(i.waiting_minutes)}) {i.console_url}"
+        for i in items[:10]
+    ]
     if len(items) > 10:
         lines.append(f"…and {len(items) - 10} more.")
     return "\n".join(lines)

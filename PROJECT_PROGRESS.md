@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 7: n8n workflow automation (built; all 4 workflows run end to end in the cloud against n8n 2.49.9; 103 tests pass). Remaining: Phase 8 (production), 9 (portfolio).
+Phase 8: Production readiness (built and tested in the cloud, pending run on Mac; not deployed yet). Remaining: Phase 9 (portfolio).
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -115,6 +115,19 @@ concepts. Each chunk ends with a concepts list.
 - Console deep links `/ui/#ticket=<id>` used in alerts
 - n8n service in docker-compose (profile `n8n`), 4 workflows in `n8n/workflows/`, guide in `n8n/README.md`
 
+### Phase 8: Production readiness
+- Staff sign-in: Argon2 password hashes, signed tokens (JWT, 8 h), login rate limit
+- Roles: agents work tickets; only admins change the knowledge base. Audit trail and
+  approvals use the signed-in user (no `agent_id` in the request any more)
+- A test calls every endpoint without a login and fails if a new one is left open
+- Security headers incl. Content-Security-Policy; `/docs` off in production; the app refuses
+  to start in production with weak secrets
+- Dockerfile (two stages, non-root, health check, migrations on start), compose profile `app`,
+  `docker-compose.prod.yml` with Caddy for HTTPS
+- GitHub Actions: lint, migration check, tests on Postgres + pgvector, image build
+- Not verified yet: the CI run on GitHub, the full compose stack with the pgvector image,
+  a real server
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -156,6 +169,10 @@ concepts. Each chunk ends with a concepts list.
 - `app/core/security.py`, `app/api/routes/integrations.py`, `app/schemas/integration.py`,
   `app/services/integration_service.py`, `app/services/event_service.py`; `tests/test_integrations.py`
 - `n8n/workflows/*.json`, `n8n/README.md`
+- `app/core/auth.py`, `app/core/security_headers.py`, `app/models/user.py`, `app/schemas/auth.py`,
+  `app/api/routes/auth.py`, `scripts/create_user.py`; `tests/test_auth.py`
+- `Dockerfile`, `docker-entrypoint.sh`, `.dockerignore`, `docker-compose.prod.yml`, `Caddyfile`,
+  `.github/workflows/ci.yml`, `DEPLOYMENT.md`
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
@@ -176,6 +193,9 @@ concepts. Each chunk ends with a concepts list.
 - AI evaluation (real API, roughly 5-10 cents): `python -m evals.run` (`--no-judge`, `--limit 5`);
   report saved in `evals/reports/`
 - Customer help page: http://127.0.0.1:8000/help
+- Create a user: `python -m scripts.create_user NAME --role admin`
+- Lint: `ruff check .`
+- Everything in Docker: `docker compose --profile app up -d --build`
 - n8n: `docker compose --profile n8n up -d`, then see `n8n/README.md`
 
 ## Key decisions
@@ -215,11 +235,13 @@ concepts. Each chunk ends with a concepts list.
 - n8n reads secrets from env vars (single user); n8n credentials for a shared instance
 - Idempotent intake via a unique constraint, not just a check: safe under concurrent retries
 
+- JWT in sessionStorage, not a cookie: no CSRF handling needed; the strict CSP and text-only
+  rendering guard against scripts that could steal it. User is re-read from the DB on every
+  request, so deactivation is immediate
+- One server with Docker Compose, not Kubernetes: matches the load and is easy to explain
+
 ## Outstanding issues
 - Background processing is lost if the server restarts mid-task (ticket stays "new", agents see it)
-- No authentication yet (planned: Phase 8, roles agent/admin)
-- `agent_id` comes from the request body until authentication exists (Phase 8)
-- Knowledge endpoints are unauthenticated until Phase 8 (should be admin-only)
 
 ## Next step
-Phase 8: production readiness (Dockerfile for the API, agent logins and roles, CI with GitHub Actions, deployment).
+Phase 9: portfolio (README, architecture diagram, demo script, interview preparation).

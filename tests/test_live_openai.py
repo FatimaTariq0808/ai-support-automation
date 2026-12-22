@@ -16,10 +16,10 @@ from app.models.ticket import Ticket
 from app.schemas.classification import TicketClassification
 from app.schemas.knowledge import DocumentCreate
 from app.schemas.ticket import TicketCreate
+from app.services.automation_service import AutomationService
 from app.services.classification_service import INSTRUCTIONS, build_ticket_input
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import get_embedding_client, get_llm_client
-from app.services.automation_service import AutomationService
 from app.services.retrieval_service import RetrievalService
 from app.services.ticket_service import TicketService
 

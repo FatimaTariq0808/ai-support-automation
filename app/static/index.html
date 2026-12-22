@@ -6,7 +6,19 @@
   <title>Nimbus Support Console</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="signed-out">
+  <main id="login" class="login">
+    <form id="login-form" class="panel">
+      <h1><span class="logo">☁</span> Nimbus Support</h1>
+      <p class="muted">Sign in to the agent console.</p>
+      <label>Username <input name="username" required maxlength="64" autocomplete="username" autocapitalize="none"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+      <button type="submit">Sign in</button>
+      <p class="muted small">Looking for help with your account? <a href="support.html">Go to the help page</a></p>
+    </form>
+  </main>
+
   <header class="topbar">
     <div class="brand"><span class="logo">☁</span> Nimbus Support <span class="tag">agent console · fictional demo data</span></div>
     <nav class="tabs" id="tabs" aria-label="Sections">
@@ -19,7 +31,8 @@
     <div class="top-right">
       <span class="health" id="health" title="System status"><span class="dot"></span><span id="health-text">Checking…</span></span>
       <a class="portal-link" href="support.html" target="_blank" rel="noopener">Customer help page ↗</a>
-      <label class="agent">Signed in as <input id="agent-id" maxlength="64" placeholder="agent_1" aria-label="Agent ID"></label>
+      <span class="agent" id="who"></span>
+      <button id="sign-out" class="sign-out">Sign out</button>
     </div>
   </header>
 
@@ -137,8 +150,8 @@
     </section>
     <section class="panel">
       <h2>Help articles</h2>
-      <p class="muted small">Upload Markdown (.md) or text (.txt) files, up to 1 MB. Uploading a file with the same name replaces the old version.</p>
-      <form id="upload-form" class="inline">
+      <p class="muted small admin-only">Upload Markdown (.md) or text (.txt) files, up to 1 MB. Uploading a file with the same name replaces the old version.</p>
+      <form id="upload-form" class="inline admin-only">
         <input type="file" name="file" accept=".md,.txt" required aria-label="File">
         <select name="category" id="upload-category" aria-label="Topic"><option value="">No topic</option></select>
         <button type="submit">Upload</button>

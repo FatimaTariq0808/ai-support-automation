@@ -3,7 +3,7 @@
 import json
 import uuid
 from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -196,7 +196,7 @@ def test_stale_approvals_lists_only_old_drafts(
         ids.append(ticket["id"])
     old = db_session.get(Ticket, uuid.UUID(ids[0]))
     assert old is not None
-    old.updated_at = datetime.now(timezone.utc) - timedelta(hours=3)
+    old.updated_at = datetime.now(UTC) - timedelta(hours=3)
     db_session.flush()
 
     body = client.get("/integrations/approvals/stale?older_than_minutes=60", headers=HEADERS).json()
@@ -219,8 +219,8 @@ def test_background_processor_publishes_events(
     db_session: Session, events: RecordingPublisher  # noqa: F811
 ) -> None:
     """AutomationService publishes after processing regardless of the entry point."""
-    from app.services.ticket_service import TicketService
     from app.schemas.ticket import TicketCreate
+    from app.services.ticket_service import TicketService
 
     ticket = TicketService(db_session).create(TicketCreate(**RESET_TICKET))
     llm = FakeLLMClient(by_schema={TicketClassification: make_classification(priority="critical")})

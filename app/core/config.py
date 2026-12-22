@@ -1,8 +1,9 @@
 """Application settings, loaded from environment variables and the .env file."""
 
 from functools import lru_cache
+from typing import Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +11,11 @@ class Settings(BaseSettings):
     """Typed configuration. Every field can be overridden by an environment variable
     with the same name (case-insensitive), e.g. POSTGRES_HOST=db."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",
+        hide_input_in_errors=True,  # a startup error must never print secrets
+    )
 
     app_env: str = "development"
 
@@ -52,6 +57,12 @@ class Settings(BaseSettings):
     # Public ticket submission: max tickets per client IP per minute (simple abuse guard).
     ticket_submit_rate_per_minute: int = 10
 
+    # Authentication (Phase 8). JWT_SECRET signs login tokens: anyone who knows it can forge
+    # a login, so it must be long, random and secret. Required when APP_ENV=production.
+    jwt_secret: SecretStr | None = None
+    access_token_minutes: int = 8 * 60  # one working day
+    login_attempts_per_minute: int = 5
+
     # n8n / integrations (Phase 7)
     # Key that n8n (or any trusted system) sends as X-API-Key to the /integrations endpoints.
     # Unset = integrations disabled.
@@ -65,6 +76,27 @@ class Settings(BaseSettings):
 
     # Below this model confidence, a human must review the classification.
     classification_min_confidence: float = 0.7
+
+    @model_validator(mode="after")
+    def _refuse_unsafe_production(self) -> Self:
+        """Fail at startup, not after an incident: production needs real secrets."""
+        if not self.is_production:
+            return self
+        problems = []
+        if self.jwt_secret is None or len(self.jwt_secret.get_secret_value()) < 32:
+            problems.append("JWT_SECRET must be at least 32 characters")
+        if len(self.postgres_password.get_secret_value()) < 12:
+            problems.append("POSTGRES_PASSWORD must be at least 12 characters")
+        key = self.integration_api_key
+        if key and key.get_secret_value() and len(key.get_secret_value()) < 32:
+            problems.append("INTEGRATION_API_KEY must be at least 32 characters")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() == "production"
 
     def database_url(self, database: str | None = None) -> str:
         """SQLAlchemy URL for the psycopg (v3) driver. `database` overrides the db name,

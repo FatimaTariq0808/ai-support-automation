@@ -6,7 +6,8 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 
-from fastapi import Request, Response, status as http_status
+from fastapi import Request, Response
+from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 
 from app.core.logging import request_id_var

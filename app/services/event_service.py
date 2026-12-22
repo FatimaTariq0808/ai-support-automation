@@ -9,7 +9,7 @@ Payloads are minimal: IDs, labels and the subject, never the customer's email or
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import httpx
@@ -60,7 +60,7 @@ class WebhookEventPublisher:
         event = {
             "id": str(uuid.uuid4()),  # lets the receiver ignore an event it already handled
             "type": event_type,
-            "occurred_at": datetime.now(timezone.utc).isoformat(),
+            "occurred_at": datetime.now(UTC).isoformat(),
             "data": data,
         }
         with httpx.Client(timeout=self.timeout, transport=self.transport) as client:

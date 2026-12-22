@@ -17,6 +17,24 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # The API and both web pages. Start with: docker compose --profile app up -d --build
+  app:
+    build: .
+    image: ai-support-automation
+    container_name: support-app
+    profiles: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db   # inside Docker, services reach each other by name
+      POSTGRES_PORT: 5432
+      N8N_EVENTS_WEBHOOK_URL: http://n8n:5678/webhook/support-events
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
   # Workflow automation (Phase 7). Start with: docker compose --profile n8n up -d
   n8n:
     image: docker.n8n.io/n8nio/n8n:2.49.9

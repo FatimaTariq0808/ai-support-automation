@@ -8,11 +8,20 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.routes import analytics, approvals, integrations, knowledge, support, tickets
+from app.api.routes import (
+    analytics,
+    approvals,
+    auth,
+    integrations,
+    knowledge,
+    support,
+    tickets,
+)
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.logging import configure_logging
 from app.core.middleware import request_context_middleware
+from app.core.security_headers import security_headers_middleware
 from app.db.session import engine
 from app.services.llm_service import (
     LLMError,
@@ -24,14 +33,23 @@ from app.services.llm_service import (
 configure_logging(get_settings().log_level, get_settings().log_json)
 logger = logging.getLogger(__name__)
 
+# Interactive API docs are a development tool; production doesn't expose them.
+_docs = not get_settings().is_production
+
 app = FastAPI(
     title="AI Customer Support Automation",
     version="0.1.0",
     description="Automates L1 customer support with AI classification, RAG and human approval.",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
 )
 
+# The last one added is the outermost: security headers also cover error responses.
 app.middleware("http")(request_context_middleware)
+app.middleware("http")(security_headers_middleware)
 
+app.include_router(auth.router)
 app.include_router(tickets.router)
 app.include_router(knowledge.router)
 app.include_router(approvals.router)

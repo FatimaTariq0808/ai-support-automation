@@ -51,3 +51,8 @@ class RoutingOutcome(StrEnum):
     AUTO_RESOLVE = "auto_resolve"            # low-risk, grounded: sent automatically
     NEEDS_APPROVAL = "needs_approval"        # draft waits for an agent
     ESCALATE = "escalate"                    # straight to a human team, no AI reply
+
+
+class UserRole(StrEnum):
+    AGENT = "agent"   # works tickets: review, approve, assign
+    ADMIN = "admin"   # everything an agent can do + manage the knowledge base

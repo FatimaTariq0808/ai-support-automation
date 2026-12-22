@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Generic, Protocol, TypeVar
+from typing import Protocol, TypeVar
 
 import httpx2
 import openai
@@ -51,7 +51,7 @@ class LLMUsage:
 
 
 @dataclass(frozen=True)
-class StructuredResult(Generic[T]):
+class StructuredResult[T: BaseModel]:
     data: T
     usage: LLMUsage
 

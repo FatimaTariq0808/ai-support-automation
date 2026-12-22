@@ -6,22 +6,26 @@ session, and every test runs inside a transaction that is rolled back afterwards
 so tests are isolated and leave no data behind.
 """
 
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
 import pytest
-from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from psycopg import sql
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
+from alembic import command
 from app.core import rate_limit
+from app.core.auth import get_current_user
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import app
+from app.models.enums import UserRole
+from app.models.user import User
 from app.services.event_service import NullEventPublisher, get_event_publisher
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -76,9 +80,30 @@ def db_session(engine: Engine) -> Iterator[Session]:
         connection.close()
 
 
+TEST_USER = "test_admin"
+
+
+def _test_user() -> User:
+    """A signed-in admin for API tests that aren't about authentication itself.
+    Login, tokens and roles are tested for real in test_auth.py."""
+    return User(id=uuid.UUID(int=1), username=TEST_USER, display_name="Test Admin",
+                password_hash="-", role=UserRole.ADMIN, is_active=True)
+
+
+@pytest.fixture
+def anon_client(db_session: Session) -> Iterator[TestClient]:
+    """A client with NO signed-in user, for authentication tests."""
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_event_publisher] = NullEventPublisher
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
 @pytest.fixture
 def client(db_session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_user] = _test_user
     # Never send real events to n8n from tests, even if .env configures a webhook URL.
     app.dependency_overrides[get_event_publisher] = NullEventPublisher
     with TestClient(app) as test_client:

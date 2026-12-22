@@ -9,8 +9,8 @@ from app.core.config import get_settings
 from app.db.session import get_db
 from app.services.approval_service import ApprovalService
 from app.services.automation_service import AutomationService
-from app.services.event_service import EventPublisher, get_event_publisher
 from app.services.classification_service import ClassificationService
+from app.services.event_service import EventPublisher, get_event_publisher
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import (
     EmbeddingClient,
@@ -19,12 +19,12 @@ from app.services.llm_service import (
     get_llm_client,
 )
 from app.services.retrieval_service import RetrievalService
+from app.services.ticket_service import TicketService
 from app.services.usage_service import (
     TrackingEmbeddingClient,
     TrackingLLMClient,
     UsageRecorder,
 )
-from app.services.ticket_service import TicketService
 
 DbSession = Annotated[Session, Depends(get_db)]
 

@@ -8,7 +8,11 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.schemas.knowledge import GroundedAnswerLLM
-from app.services.llm_service import LLMUnavailableError, get_embedding_client, get_llm_client
+from app.services.llm_service import (
+    LLMUnavailableError,
+    get_embedding_client,
+    get_llm_client,
+)
 from tests.fakes import FakeEmbeddingClient, FakeLLMClient
 
 KB = Path(__file__).resolve().parent.parent / "knowledge_base"
@@ -131,7 +135,10 @@ def test_answer_without_valid_citation_is_rejected(
         answerable=True, answer="Refunds take 2 days.", cited_chunk_ids=["not-a-real-chunk"]
     )
 
-    body = client.post("/knowledge/ask", json={"question": "approved refunds processing time original payment method"}).json()
+    body = client.post(
+        "/knowledge/ask",
+        json={"question": "approved refunds processing time original payment method"},
+    ).json()
 
     assert len(fake_llm.calls) == 1  # the LLM did answer...
     assert body["answerable"] is False  # ...but without a real source we don't trust it

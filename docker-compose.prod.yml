@@ -1,0 +1,36 @@
+# Production overrides: HTTPS through Caddy; the app and database are not reachable directly.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile app up -d --build
+services:
+  db:
+    ports: !reset []
+
+  app:
+    ports: !reset []
+    environment:
+      APP_ENV: production
+      PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+      # Trust the client address Caddy forwards (rate limits count per visitor). Safe only
+      # because this container has no published port: all traffic comes through Caddy.
+      FORWARDED_ALLOW_IPS: "*"
+
+  n8n:
+    environment:
+      SUPPORT_API_URL: http://app:8000
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: support-caddy
+    profiles: ["app"]
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data   # HTTPS certificates
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

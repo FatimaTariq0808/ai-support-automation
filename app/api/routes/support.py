@@ -26,7 +26,11 @@ from app.services.automation_service import AutomationService
 from app.services.event_service import get_event_publisher
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import LLMError, get_embedding_client, get_llm_client
-from app.services.usage_service import TrackingEmbeddingClient, TrackingLLMClient, UsageRecorder
+from app.services.usage_service import (
+    TrackingEmbeddingClient,
+    TrackingLLMClient,
+    UsageRecorder,
+)
 
 router = APIRouter(prefix="/support", tags=["customer support (public)"])
 logger = logging.getLogger(__name__)

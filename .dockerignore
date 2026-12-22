@@ -1,0 +1,10 @@
+# Allow-list: nothing gets into the image (above all .env) unless named here.
+*
+!alembic
+!alembic.ini
+!app
+!docker-entrypoint.sh
+!knowledge_base
+!requirements.txt
+!scripts
+**/__pycache__

@@ -8,13 +8,10 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.models.enums import ApprovalDecision
 
-AgentId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
-
 
 class ApproveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    agent_id: AgentId  # replaced by the authenticated user in Phase 8
     edited_response: (
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=5000)]
         | None
@@ -24,7 +21,6 @@ class ApproveRequest(BaseModel):
 class RejectRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    agent_id: AgentId
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)]
 
 

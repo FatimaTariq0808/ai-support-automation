@@ -29,20 +29,27 @@ async function api(path, options = {}) {
     init.headers["Content-Type"] = "application/json";
     delete init.json;
   }
+  if (api.token) init.headers.Authorization = `Bearer ${api.token}`;
   let response;
   try { response = await fetch(path, init); }
   catch { throw new ApiError(0, "Can't reach the server. Check your connection and try again."); }
   if (response.status === 204) return null;
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401 && api.token && api.onSignedOut) api.onSignedOut();
   if (!response.ok) throw new ApiError(response.status, friendlyError(response, body));
   return body;
 }
+
+// Set by the agent console after sign-in; the customer page never has a token.
+api.token = null;
+api.onSignedOut = null;
 
 function friendlyError(response, body) {
   if (Array.isArray(body.detail)) {
     return "Please check: " + body.detail.map((d) => `${humanize(String(d.loc.at(-1)))} (${d.msg.toLowerCase()})`).join("; ");
   }
   const known = {
+    403: "Your account isn't allowed to do that. Ask an admin.",
     429: "Too many requests. Please wait a minute and try again.",
     502: "The AI gave an unusable answer. Please try again.",
     503: body.detail || "A service is temporarily unavailable. Please try again shortly.",

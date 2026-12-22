@@ -4,9 +4,10 @@ import uuid
 from pathlib import PurePath
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.api.deps import KnowledgeServiceDep, RetrievalServiceDep
+from app.core.auth import get_current_user, require_admin
 from app.models.enums import TicketCategory
 from app.models.knowledge import KnowledgeDocument
 from app.schemas.knowledge import (
@@ -18,7 +19,8 @@ from app.schemas.knowledge import (
     SearchRequest,
 )
 
-router = APIRouter(prefix="/knowledge", tags=["knowledge"])
+# Agents can search and read; only admins can change what the AI is allowed to say.
+router = APIRouter(prefix="/knowledge", tags=["knowledge"], dependencies=[Depends(get_current_user)])
 
 ALLOWED_EXTENSIONS = {".md", ".txt"}
 MAX_UPLOAD_BYTES = 1_000_000  # 1 MB is plenty for a support article
@@ -36,14 +38,18 @@ def to_read(document: KnowledgeDocument) -> DocumentRead:
     )
 
 
-@router.post("/documents", response_model=DocumentRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/documents", response_model=DocumentRead, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 def add_document(payload: DocumentCreate, service: KnowledgeServiceDep) -> DocumentRead:
     """Add (or replace, matched by `source`) a document: it is chunked and embedded."""
     return to_read(service.ingest(payload))
 
 
 @router.post(
-    "/documents/upload", response_model=DocumentRead, status_code=status.HTTP_201_CREATED
+    "/documents/upload", response_model=DocumentRead, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
 )
 async def upload_document(
     service: KnowledgeServiceDep,
@@ -84,7 +90,10 @@ def list_documents(service: KnowledgeServiceDep) -> list[DocumentRead]:
     return [to_read(d) for d in service.list_documents()]
 
 
-@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
 def delete_document(document_id: uuid.UUID, service: KnowledgeServiceDep) -> None:
     service.delete_document(document_id)
 

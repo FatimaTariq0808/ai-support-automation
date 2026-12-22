@@ -7,7 +7,13 @@ makes the decision. Every rule that blocks automation is recorded as a reason.
 from dataclasses import dataclass
 
 from app.core.config import get_settings
-from app.models.enums import RoutingOutcome, Sentiment, SupportTeam, TicketCategory, TicketPriority
+from app.models.enums import (
+    RoutingOutcome,
+    Sentiment,
+    SupportTeam,
+    TicketCategory,
+    TicketPriority,
+)
 from app.schemas.classification import TicketClassification
 from app.services.response_service import DraftResult
 

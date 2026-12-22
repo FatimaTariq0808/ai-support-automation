@@ -4,3 +4,15 @@ testpaths = ["tests"]
 markers = [
     "live: calls real external services (OpenAI); skipped unless explicitly enabled",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, likely bugs, modern syntax
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["F811"]  # a pytest fixture used as an argument looks like a redefinition

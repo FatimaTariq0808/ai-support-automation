@@ -12,6 +12,7 @@ from app.api.deps import (
     DbSession,
     TicketServiceDep,
 )
+from app.core.auth import CurrentUser, get_current_user
 from app.core.rate_limit import limit_ticket_submissions
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 from app.schemas.approval import ApprovalRecordRead, AuditEventRead, OutboundMessageRead
@@ -23,8 +24,10 @@ from app.schemas.ticket import (
     TicketStatusUpdate,
 )
 from app.services import audit_service
+from app.services.audit_service import agent_actor
 
-router = APIRouter(prefix="/tickets", tags=["tickets"])
+# Staff only: every route needs a signed-in user (agent or admin).
+router = APIRouter(prefix="/tickets", tags=["tickets"], dependencies=[Depends(get_current_user)])
 
 
 @router.post(
@@ -72,18 +75,20 @@ def get_ticket(ticket_id: uuid.UUID, service: TicketServiceDep) -> TicketRead:
 
 @router.patch("/{ticket_id}/status", response_model=TicketRead)
 def update_ticket_status(
-    ticket_id: uuid.UUID, payload: TicketStatusUpdate, service: TicketServiceDep
+    ticket_id: uuid.UUID, payload: TicketStatusUpdate, service: TicketServiceDep, user: CurrentUser
 ) -> TicketRead:
     """Move a ticket through its workflow. Invalid transitions return 409."""
-    return TicketRead.model_validate(service.update_status(ticket_id, payload.status))
+    actor = agent_actor(user.username)
+    return TicketRead.model_validate(service.update_status(ticket_id, payload.status, actor=actor))
 
 
 @router.patch("/{ticket_id}/assignment", response_model=TicketRead)
 def assign_ticket(
-    ticket_id: uuid.UUID, payload: TicketAssignment, service: TicketServiceDep
+    ticket_id: uuid.UUID, payload: TicketAssignment, service: TicketServiceDep, user: CurrentUser
 ) -> TicketRead:
     """Assign a ticket to a support team and, optionally, an individual agent."""
-    return TicketRead.model_validate(service.assign(ticket_id, payload))
+    actor = agent_actor(user.username)
+    return TicketRead.model_validate(service.assign(ticket_id, payload, actor=actor))
 
 
 @router.post("/{ticket_id}/classify", response_model=TicketRead)

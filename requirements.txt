@@ -17,3 +17,7 @@ openai==3.74.1
 # HTTP client for outgoing webhooks to n8n (already installed by fastapi[standard]; pinned
 # because our code uses it directly)
 httpx==0.29.0
+
+# Staff sign-in: Argon2 password hashing and signed login tokens
+pwdlib[argon2]==0.4.2
+pyjwt==2.15.1

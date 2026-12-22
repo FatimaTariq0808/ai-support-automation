@@ -8,7 +8,7 @@ routing, safety rules) stay in the Python app, where they are tested.
 |---|---|---|
 | `01-email-intake.json` | New email (IMAP) or test webhook | Turns a customer email into a ticket via `POST /integrations/email`. Sending the same email twice creates one ticket. |
 | `02-escalation-alerts.json` | Event from the app | Posts to Slack when a ticket is escalated or an AI reply needs approval. Rejects calls without the right token. |
-| `03-daily-summary.json` | Every day 08:00 | Posts the key numbers of the last 24 hours to Slack. |
+| `03-daily-digest.json` | Every day 08:00 | Posts the key numbers of the last 24 hours to Slack. |
 | `04-stale-approval-reminder.json` | Hourly, 09:00 to 18:00 on weekdays | Reminds the team about AI drafts that have waited more than 2 hours. |
 
 ## How it connects

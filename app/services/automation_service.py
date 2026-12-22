@@ -25,7 +25,11 @@ from app.services.escalation_service import (
     needs_immediate_escalation,
     route,
 )
-from app.services.event_service import EventPublisher, NullEventPublisher, publish_for_ticket
+from app.services.event_service import (
+    EventPublisher,
+    NullEventPublisher,
+    publish_for_ticket,
+)
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import LLMClient, LLMError, LLMNotConfiguredError
 from app.services.response_service import PROMPT_VERSION, DraftResult, ResponseService
