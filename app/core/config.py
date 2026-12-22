@@ -38,6 +38,20 @@ class Settings(BaseSettings):
     auto_resolve_enabled: bool = True
     auto_resolve_categories: list[str] = ["account_access", "technical", "general"]
 
+    # USD per 1M tokens [input, output], matched by model-name prefix. Check
+    # https://openai.com/api/pricing when you change models; used for cost tracking only.
+    llm_prices_usd_per_1m: dict[str, tuple[float, float]] = {
+        "gpt-5.4-mini": (0.75, 4.50),
+        "text-embedding-3-small": (0.02, 0.0),
+    }
+
+    # Logging
+    log_level: str = "INFO"
+    log_json: bool = True
+
+    # Public ticket submission: max tickets per client IP per minute (simple abuse guard).
+    ticket_submit_rate_per_minute: int = 10
+
     # Below this model confidence, a human must review the classification.
     classification_min_confidence: float = 0.7
 

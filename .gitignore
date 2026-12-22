@@ -19,3 +19,6 @@ htmlcov/
 .DS_Store
 .vscode/
 .idea/
+
+# AI evaluation reports (generated, can be large)
+evals/reports/

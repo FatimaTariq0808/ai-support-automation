@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError
+from app.core.logging import ticket_id_var
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 from app.models.ticket import Ticket
 from app.schemas.classification import TicketClassification
@@ -124,6 +125,13 @@ class ClassificationService:
         self.tickets = TicketService(session)
 
     def classify(self, ticket_id: uuid.UUID) -> Ticket:
+        token = ticket_id_var.set(str(ticket_id))
+        try:
+            return self._classify(ticket_id)
+        finally:
+            ticket_id_var.reset(token)
+
+    def _classify(self, ticket_id: uuid.UUID) -> Ticket:
         ticket = self.tickets.get(ticket_id)
         if ticket.status not in (TicketStatus.NEW, TicketStatus.TRIAGED):
             raise ConflictError(f"Ticket in status '{ticket.status}' can no longer be classified")

@@ -8,106 +8,151 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">☁</span> Nimbus Support Console <span class="tag">demo · fictional data</span></div>
-    <nav class="tabs" id="tabs">
-      <button data-view="tickets" class="active">Tickets</button>
-      <button data-view="queue">Approval queue <span class="badge" id="queue-count">0</span></button>
+    <div class="brand"><span class="logo">☁</span> Nimbus Support <span class="tag">agent console · fictional demo data</span></div>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button data-view="dashboard" class="active">Dashboard</button>
+      <button data-view="tickets">Tickets</button>
+      <button data-view="queue">Needs approval <span class="badge" id="queue-count" hidden>0</span></button>
       <button data-view="new">New ticket</button>
       <button data-view="knowledge">Knowledge base</button>
     </nav>
-    <label class="agent">Agent ID <input id="agent-id" maxlength="64" placeholder="agent_1"></label>
+    <div class="top-right">
+      <span class="health" id="health" title="System status"><span class="dot"></span><span id="health-text">Checking…</span></span>
+      <a class="portal-link" href="support.html" target="_blank" rel="noopener">Customer help page ↗</a>
+      <label class="agent">Signed in as <input id="agent-id" maxlength="64" placeholder="agent_1" aria-label="Agent ID"></label>
+    </div>
   </header>
 
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Dashboard -->
+  <main id="view-dashboard" class="view stack">
+    <div class="view-head">
+      <div>
+        <h1>Overview</h1>
+        <p class="muted">How the support team and the AI assistant are doing.</p>
+      </div>
+      <select id="period" aria-label="Period">
+        <option value="1">Last 24 hours</option>
+        <option value="7" selected>Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>Tickets by status</h2>
+        <div id="status-bars" class="bars"></div>
+      </section>
+      <section class="panel">
+        <h2>What the AI decided</h2>
+        <p class="muted small">For every ticket the AI processed: answered on its own, sent to an agent for approval, or handed to a specialist.</p>
+        <div id="routing-bars" class="bars"></div>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>AI usage and cost</h2>
+      <p class="muted small">Every call to the AI provider is recorded with its tokens, cost and speed.</p>
+      <table class="data">
+        <thead><tr><th>Task</th><th class="num">Calls</th><th class="num">Failures</th><th class="num">Tokens in / out</th><th class="num">Avg time</th><th class="num">Cost</th></tr></thead>
+        <tbody id="ai-rows"></tbody>
+      </table>
+    </section>
+  </main>
 
   <!-- Tickets -->
-  <main id="view-tickets" class="view">
+  <main id="view-tickets" class="view split" hidden>
     <section class="panel list-panel">
       <div class="toolbar">
-        <select id="filter-status">
-          <option value="">All statuses</option>
-          <option>new</option><option>triaged</option><option>awaiting_approval</option>
-          <option>escalated</option><option>resolved</option><option>closed</option>
-        </select>
-        <select id="filter-category">
-          <option value="">All categories</option>
-          <option>billing</option><option>technical</option><option>account_access</option>
-          <option>refund</option><option>subscription</option><option>general</option>
-        </select>
-        <button id="refresh" class="secondary">Refresh</button>
+        <input id="search" type="search" placeholder="Search subject, message or customer…" maxlength="100" aria-label="Search tickets">
+        <select id="filter-status" aria-label="Status"><option value="">All statuses</option></select>
+        <select id="filter-category" aria-label="Category"><option value="">All topics</option></select>
       </div>
-      <table class="tickets">
-        <thead><tr><th>Subject</th><th>Status</th><th>Category</th><th>Priority</th><th>Team</th><th>Created</th></tr></thead>
-        <tbody id="ticket-rows"></tbody>
-      </table>
-      <p id="ticket-empty" class="muted" hidden>No tickets yet. Create one under “New ticket”.</p>
+      <div class="table-wrap">
+        <table class="data tickets">
+          <thead><tr><th>Subject</th><th>Status</th><th>Topic</th><th>Priority</th><th>Received</th></tr></thead>
+          <tbody id="ticket-rows"></tbody>
+        </table>
+      </div>
+      <div id="ticket-empty" class="empty" hidden></div>
+      <div class="pager">
+        <span id="page-info" class="muted small"></span>
+        <span>
+          <button id="prev-page" class="secondary small-btn">← Previous</button>
+          <button id="next-page" class="secondary small-btn">Next →</button>
+        </span>
+      </div>
     </section>
     <section class="panel detail-panel" id="detail">
-      <p class="muted">Select a ticket to see the AI analysis, draft reply and audit trail.</p>
+      <div class="empty">Select a ticket to see the customer's message, the AI's analysis and the suggested reply.</div>
     </section>
   </main>
 
   <!-- Approval queue -->
-  <main id="view-queue" class="view" hidden>
-    <section class="panel">
-      <h2>Drafts waiting for approval</h2>
-      <p class="muted">Oldest first. Open a ticket to review, edit, approve or reject the AI draft.</p>
-      <div id="queue-list" class="cards"></div>
-    </section>
+  <main id="view-queue" class="view stack" hidden>
+    <div class="view-head">
+      <div>
+        <h1>Replies waiting for your approval</h1>
+        <p class="muted">The AI wrote these replies but was not allowed to send them on its own. Oldest first.</p>
+      </div>
+    </div>
+    <div id="queue-list" class="cards"></div>
   </main>
 
   <!-- New ticket -->
-  <main id="view-new" class="view" hidden>
+  <main id="view-new" class="view stack" hidden>
     <section class="panel narrow">
-      <h2>Submit a support ticket</h2>
-      <p class="muted">Simulates a customer writing in. Use fictional data only.</p>
+      <h1>Create a ticket for a customer</h1>
+      <p class="muted">For tickets that arrive by phone or chat. Customers can also write in themselves on the <a href="support.html" target="_blank" rel="noopener">help page</a>.</p>
       <form id="new-ticket">
         <div class="row">
           <label>Customer ID <input name="customer_id" required pattern="[A-Za-z0-9_\-]+" maxlength="64" value="cust_1001"></label>
           <label>Customer email <input name="customer_email" type="email" required value="jane.doe@example.com"></label>
         </div>
         <label>Subject <input name="subject" required minlength="3" maxlength="200"></label>
-        <label>Description <textarea name="description" rows="6" required minlength="10" maxlength="5000"></textarea></label>
-        <label class="check"><input type="checkbox" name="process" checked> Run AI workflow immediately (classify → retrieve → draft → route)</label>
-        <div class="examples">Examples:
+        <label>Message <textarea name="description" rows="6" required minlength="10" maxlength="5000"></textarea></label>
+        <label class="check"><input type="checkbox" name="process" checked> Let the AI triage it and draft a reply right away</label>
+        <div class="examples">Try an example:
           <button type="button" class="link" data-example="reset">Expired reset link</button>
           <button type="button" class="link" data-example="refund">Refund request</button>
           <button type="button" class="link" data-example="hacked">Hacked account</button>
-          <button type="button" class="link" data-example="injection">Prompt injection</button>
+          <button type="button" class="link" data-example="injection">Prompt injection attempt</button>
         </div>
-        <button type="submit" id="submit-ticket">Submit ticket</button>
+        <button type="submit" id="submit-ticket">Create ticket</button>
       </form>
     </section>
   </main>
 
   <!-- Knowledge base -->
-  <main id="view-knowledge" class="view" hidden>
+  <main id="view-knowledge" class="view stack" hidden>
     <section class="panel">
       <h2>Ask the knowledge base</h2>
+      <p class="muted small">Answers come only from the articles below, with sources. If nothing relevant is found, the AI says so instead of guessing.</p>
       <form id="ask-form" class="inline">
-        <input name="question" required minlength="3" maxlength="2000" placeholder="e.g. My reset link says it has expired, what should I do?">
+        <input name="question" required minlength="3" maxlength="2000" placeholder="e.g. My reset link says it has expired, what should I do?" aria-label="Question">
         <button type="submit">Ask</button>
       </form>
       <div id="ask-result"></div>
     </section>
     <section class="panel">
-      <h2>Documents</h2>
+      <h2>Help articles</h2>
+      <p class="muted small">Upload Markdown (.md) or text (.txt) files, up to 1 MB. Uploading a file with the same name replaces the old version.</p>
       <form id="upload-form" class="inline">
-        <input type="file" name="file" accept=".md,.txt" required>
-        <select name="category">
-          <option value="">No category</option>
-          <option>billing</option><option>technical</option><option>account_access</option>
-          <option>refund</option><option>subscription</option><option>general</option>
-        </select>
+        <input type="file" name="file" accept=".md,.txt" required aria-label="File">
+        <select name="category" id="upload-category" aria-label="Topic"><option value="">No topic</option></select>
         <button type="submit">Upload</button>
       </form>
-      <table class="docs">
-        <thead><tr><th>Title</th><th>Source</th><th>Category</th><th>Chunks</th><th></th></tr></thead>
-        <tbody id="doc-rows"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Title</th><th>File</th><th>Topic</th><th class="num">Sections</th><th></th></tr></thead>
+          <tbody id="doc-rows"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
+  <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

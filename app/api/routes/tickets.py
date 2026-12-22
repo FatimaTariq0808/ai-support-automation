@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.api.deps import (
     ApprovalServiceDep,
@@ -12,6 +12,7 @@ from app.api.deps import (
     DbSession,
     TicketServiceDep,
 )
+from app.core.rate_limit import limit_ticket_submissions
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 from app.schemas.approval import ApprovalRecordRead, AuditEventRead, OutboundMessageRead
 from app.schemas.ticket import (
@@ -26,7 +27,12 @@ from app.services import audit_service
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 
-@router.post("", response_model=TicketRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=TicketRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_ticket_submissions)],
+)
 def create_ticket(payload: TicketCreate, service: TicketServiceDep) -> TicketRead:
     """Submit a new support ticket."""
     return TicketRead.model_validate(service.create(payload))
@@ -38,12 +44,18 @@ def list_tickets(
     status_filter: Annotated[TicketStatus | None, Query(alias="status")] = None,
     category: TicketCategory | None = None,
     priority: TicketPriority | None = None,
+    q: Annotated[str | None, Query(max_length=100, description="Search subject/text/customer")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TicketList:
     """List tickets, newest first, with optional filters and pagination."""
     items, total = service.tickets.list(
-        status=status_filter, category=category, priority=priority, limit=limit, offset=offset
+        status=status_filter,
+        category=category,
+        priority=priority,
+        search=q.strip() if q else None,
+        limit=limit,
+        offset=offset,
     )
     return TicketList(
         items=[TicketRead.model_validate(t) for t in items],

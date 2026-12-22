@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Cloud Help Center</title>
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="brand"><span class="logo">☁</span> Nimbus Cloud <span class="tag">Help Center · demo with fictional data</span></div>
+      <h1>How can we help?</h1>
+      <p>Send us a message and you'll usually get an answer within minutes.</p>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <main class="wrap">
+    <nav class="switch" aria-label="Choose">
+      <button data-pane="contact" class="active">Contact support</button>
+      <button data-pane="status">Check a request</button>
+    </nav>
+
+    <section id="pane-contact" class="card">
+      <form id="contact-form">
+        <div class="row">
+          <label>Your email <input name="customer_email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+          <label>Customer number <input name="customer_id" required pattern="[A-Za-z0-9_\-]+" maxlength="64" placeholder="e.g. cust_1001">
+            <span class="hint">Shown under Account → Profile.</span></label>
+        </div>
+        <label>What's it about? <input name="subject" required minlength="3" maxlength="200" placeholder="e.g. My password reset link expired"></label>
+        <label>Tell us more <textarea name="description" rows="7" required minlength="10" maxlength="5000"
+          placeholder="What happened, and what did you expect? Please don't include passwords or card numbers."></textarea>
+          <span class="hint"><span id="char-count">0</span> / 5000</span></label>
+        <button type="submit" id="send">Send message</button>
+        <p class="fine">An AI assistant reads your message first and may answer straight away using our help articles. Anything sensitive, like refunds or security issues, always goes to a person.</p>
+      </form>
+    </section>
+
+    <section id="pane-status" class="card" hidden>
+      <form id="status-form">
+        <div class="row">
+          <label>Request number <input name="ticket_id" required pattern="[0-9a-fA-F\-]{36}" placeholder="from your confirmation"></label>
+          <label>Your email <input name="email" type="email" required autocomplete="email"></label>
+        </div>
+        <button type="submit">Check status</button>
+      </form>
+    </section>
+
+    <section id="result" class="card" hidden></section>
+  </main>
+
+  <footer class="wrap foot">Nimbus Cloud is a fictional company used for this portfolio demo. <a href="/ui/">Agent console</a></footer>
+
+  <script src="common.js"></script>
+  <script src="support.js"></script>
+</body>
+</html>

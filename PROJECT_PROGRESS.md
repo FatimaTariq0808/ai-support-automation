@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 5: Complete support automation (built, pending live check on Mac). Next: Phase 6, evaluation and reliability.
+Phase 6: Evaluation and reliability + friendlier UI (built and tested in the cloud, 92 passed / 6 live skipped; pending run on Mac). Remaining: Phase 7 (n8n), 8 (production), 9 (portfolio).
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -82,6 +82,29 @@ concepts. Each chunk ends with a concepts list.
 - Knowledge base: ask with sources, upload .md/.txt, list, delete
 - Untrusted text rendered only as text nodes (XSS-safe), no inline handlers (tested)
 
+### Phase 6: Evaluation and reliability
+- JSON logs with request ID + ticket ID on every line; emails and `sk-` keys redacted
+- Request-ID middleware (`X-Request-ID` header, 500s return the ID instead of a stack trace)
+- Every AI call recorded in `llm_usage` (tokens, cost estimate, latency, failure type),
+  written in its own transaction so failed calls are kept even when the request rolls back
+- `/analytics/summary`: ticket counts, automation/escalation rates, draft acceptance, AI cost
+- `/health/ready`: database check + AI configured flag (for load balancers)
+- In-memory rate limit on ticket submission (per IP, per minute)
+- Offline AI evaluation: `evals/dataset.jsonl` (20 cases incl. malicious/critical),
+  `python -m evals.run` measures classification accuracy, retrieval hit@k / MRR,
+  unsafe auto-resolutions and LLM-as-judge answer quality; nothing is saved to the DB
+
+### UI upgrade (Phase 6)
+- Agent console: Dashboard tab (KPIs, status and AI-decision charts, AI cost table),
+  plain-English labels for statuses and reason codes, search + pagination, relative times,
+  "what to do next" hint per ticket, technical details collapsed, system status dot,
+  auto-refresh every 30 s, works on phone-sized screens
+- Customer help page at `/help` (`/ui/support.html`): submit a request, get an instant
+  confirmation; the AI pipeline runs in a background task and the reply appears on the page;
+  check a request later with request number + email
+- Public API `/support/tickets` exposes only a minimal customer view (no AI internals);
+  wrong email and unknown ticket both return 404 so nothing can be probed
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -112,7 +135,14 @@ concepts. Each chunk ends with a concepts list.
 - `app/services/response_service.py` (drafting), `escalation_service.py` (routing rules),
   `automation_service.py` (pipeline), `approval_service.py`, `audit_service.py`, `outbox_service.py`
 - `app/api/routes/approvals.py`; `tests/test_automation.py`
-- `app/static/index.html`, `app.js`, `styles.css`: support console; `tests/test_ui.py`
+- `app/static/index.html`, `app.js`, `styles.css`: agent console; `support.html`, `support.js`,
+  `portal.css`: customer help page; `common.js`: shared helpers + labels; `tests/test_ui.py`
+- `app/core/logging.py`, `middleware.py`, `rate_limit.py`: reliability plumbing
+- `app/models/usage.py`, `app/services/usage_service.py`, `analytics_service.py`,
+  `app/api/routes/analytics.py`, `app/schemas/analytics.py`: AI usage + dashboard data
+- `app/api/routes/support.py`, `app/schemas/support.py`: public customer endpoints
+- `evals/dataset.jsonl`, `metrics.py`, `run.py`: offline evaluation
+- `tests/test_reliability.py`, `test_eval_metrics.py`, `test_support_portal.py`
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
@@ -130,6 +160,9 @@ concepts. Each chunk ends with a concepts list.
 - Run tests: `python -m pytest -v` (creates `support_automation_test` automatically)
 - Seed knowledge base (real embeddings): `python -m scripts.seed_knowledge`
 - Live OpenAI tests (costs a few cents at most): `RUN_LIVE_LLM_TESTS=1 python -m pytest -m live -v -s`
+- AI evaluation (real API, roughly 5-10 cents): `python -m evals.run` (`--no-judge`, `--limit 5`);
+  report saved in `evals/reports/`
+- Customer help page: http://127.0.0.1:8000/help
 
 ## Key decisions
 - Python 3.13, PostgreSQL 17, pgvector in Postgres (no separate vector DB)
@@ -159,10 +192,16 @@ concepts. Each chunk ends with a concepts list.
 - UI without a frontend framework or build step: one origin, no CORS, nothing extra
   to install; a React app would be the next step only if the UI grows a lot
 
+- Background tasks (FastAPI `BackgroundTasks`) instead of a job queue: enough for one
+  server; a queue (e.g. Redis/RQ or n8n) is the upgrade if processing must survive restarts
+- Rate limiter is in memory: fine for one instance, needs Redis with several instances
+- Cost is an estimate from a price table in settings; the provider's bill is the truth
+
 ## Outstanding issues
+- Background processing is lost if the server restarts mid-task (ticket stays "new", agents see it)
 - No authentication yet (planned: Phase 8, roles agent/admin)
 - `agent_id` comes from the request body until authentication exists (Phase 8)
 - Knowledge endpoints are unauthenticated until Phase 8 (should be admin-only)
 
 ## Next step
-Phase 6: evaluation dataset and metrics, structured logging, request IDs, cost tracking.
+Phase 7: n8n workflows (e.g. email intake, Slack alert on escalations, daily summary) calling this API.

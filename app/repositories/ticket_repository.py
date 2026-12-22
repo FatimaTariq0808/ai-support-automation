@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
@@ -28,6 +28,7 @@ class TicketRepository:
         status: TicketStatus | None = None,
         category: TicketCategory | None = None,
         priority: TicketPriority | None = None,
+        search: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[Ticket], int]:
@@ -39,6 +40,17 @@ class TicketRepository:
             query = query.where(Ticket.category == category)
         if priority is not None:
             query = query.where(Ticket.priority == priority)
+        if search:
+            # Escape LIKE wildcards so "%" or "_" typed by a user match literally.
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            query = query.where(
+                or_(
+                    Ticket.subject.ilike(pattern, escape="\\"),
+                    Ticket.description.ilike(pattern, escape="\\"),
+                    Ticket.customer_id.ilike(pattern, escape="\\"),
+                )
+            )
 
         total = self.session.scalar(select(func.count()).select_from(query.subquery())) or 0
         items = self.session.scalars(

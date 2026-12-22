@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError
+from app.core.logging import ticket_id_var
 from app.models.enums import RoutingOutcome, SupportTeam, TicketStatus
 from app.models.ticket import Ticket
 from app.schemas.classification import TicketClassification
@@ -40,6 +41,13 @@ class AutomationService:
         self.responder = ResponseService(knowledge, llm)
 
     def process(self, ticket_id: uuid.UUID) -> Ticket:
+        token = ticket_id_var.set(str(ticket_id))  # links logs + AI usage to this ticket
+        try:
+            return self._process(ticket_id)
+        finally:
+            ticket_id_var.reset(token)
+
+    def _process(self, ticket_id: uuid.UUID) -> Ticket:
         ticket = self.tickets.get(ticket_id)
         if ticket.status != TicketStatus.NEW:
             raise ConflictError(f"Only new tickets can be processed (status is '{ticket.status}')")
