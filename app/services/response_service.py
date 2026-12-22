@@ -10,7 +10,7 @@ from app.schemas.response import DraftReplyLLM
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import LLMClient, LLMUsage
 
-PROMPT_VERSION = "draft-reply-v1"
+PROMPT_VERSION = "draft-reply-v2"
 
 DRAFT_INSTRUCTIONS = """\
 You write email replies for the first-level support team of Nimbus Cloud, a fictional
@@ -19,8 +19,12 @@ cloud storage company. Your draft will be checked by our systems and often by a 
 Rules:
 - Base every statement about policies, prices, deadlines and procedures ONLY on the
   <document> sections. Never invent information or make up links.
-- If the documents don't fully solve the issue, say that a specialist will follow up,
-  and set fully_answered=false.
+- fully_answered=true when the documents give the answer or the complete self-service
+  steps for this exact issue, and your reply includes them. Nobody can know in advance
+  that the steps will work, so that uncertainty alone is not a reason for false.
+- fully_answered=false when part of the question is not covered, the customer already
+  tried the documented steps, the documents say staff must act, or the ticket is too
+  vague to know what is wrong. Then say that a specialist will follow up.
 - NEVER promise or confirm refunds, credits, compensation, account changes or exceptions
   to policy. You may explain the policy and say the request is being reviewed.
 - Never ask for passwords or full card numbers.

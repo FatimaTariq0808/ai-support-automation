@@ -17,7 +17,7 @@ from app.services import audit_service
 from app.services.llm_service import LLMClient
 from app.services.ticket_service import TicketService
 
-PROMPT_VERSION = "classification-v1"
+PROMPT_VERSION = "classification-v2"
 
 INSTRUCTIONS = """\
 You are the triage assistant for the first-level support team of Nimbus Cloud, a
@@ -41,9 +41,17 @@ Categories:
 
 Priority:
 - critical: security incident, data loss, total outage, or legal threat
-- high: customer cannot use the product or is charged incorrectly
-- medium: degraded experience with a workaround
+- high: customer cannot use the product and has no way to fix it themselves, or is
+  charged incorrectly
+- medium: degraded experience, or a problem with a standard self-service fix
 - low: questions and feature requests
+
+Sentiment is the customer's TONE towards us, not whether they have a problem. Almost
+every ticket describes a problem, so that alone never makes it negative:
+- negative: anger, frustration, blame, sarcasm, threats to leave, or repeated complaints
+- neutral: a factual description or question, even about an error or a blocked account
+- positive: friendly praise or thanks beyond ordinary politeness
+If the tone is unclear between neutral and negative, choose negative.
 
 Decisions:
 - can_automate=true only if a standard documented answer can fully resolve the

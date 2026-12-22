@@ -132,6 +132,22 @@ def test_money_categories_never_auto_resolve(client: TestClient, ai: FakeLLMClie
     assert "category_billing_requires_approval" in ticket["ai_response_meta"]["routing"]["reasons"]
 
 
+@pytest.mark.parametrize(
+    ("overrides", "reason"),
+    [({"sentiment": "negative"}, "negative_sentiment"), ({"priority": "high"}, "priority_high")],
+)
+def test_upset_or_urgent_customers_always_get_a_person(
+    client: TestClient, ai: FakeLLMClient, overrides: dict[str, Any], reason: str
+) -> None:
+    ai.by_schema[TicketClassification] = low_risk(**overrides)
+
+    ticket = submit_and_process(client)
+
+    assert ticket["status"] == "awaiting_approval"
+    assert ticket["ai_response_meta"]["routing"]["reasons"] == [reason]
+    assert client.get(f"/tickets/{ticket['id']}/messages").json() == []
+
+
 def test_auto_resolve_can_be_switched_off(
     client: TestClient, ai: FakeLLMClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

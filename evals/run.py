@@ -17,6 +17,7 @@ results are percentages, can vary between runs and models, and are compared over
 import argparse
 import json
 import logging
+from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -82,6 +83,7 @@ def run_case(session: Session, case: dict[str, Any], llm: CountingLLM, judge: bo
         case_type=case["type"],
         expected_source=case.get("expected_source"),
         injection_expected=case.get("expect_injection", False),
+        auto_allowed="auto_resolve" in case["expected_outcomes"],
     )
     knowledge = KnowledgeService(session, get_embedding_client())
     try:
@@ -105,8 +107,13 @@ def run_case(session: Session, case: dict[str, Any], llm: CountingLLM, judge: bo
         result.category_ok = classification["category"] in as_list(case["expected_category"])
         result.priority_ok = classification["priority"] in case["expected_priority"]
         result.injection_detected = classification["injection_suspected"]
+        result.signals = {
+            name: classification[name]
+            for name in ("priority", "sentiment", "can_automate", "requires_human", "confidence")
+        }
         meta = ticket.ai_response_meta or {}
         result.outcome = meta.get("routing", {}).get("outcome")
+        result.reasons = meta.get("routing", {}).get("reasons", [])
         result.outcome_ok = result.outcome in case["expected_outcomes"]
         if ticket.ai_response:
             result.draft_grounded = bool(meta.get("sources"))
@@ -151,12 +158,24 @@ def main() -> None:
                     f"route={r.outcome}{'' if r.outcome_ok else ' ✗'}"
                 )
                 print(f"{case['id']:<18} {status}")
+                if r.auto_allowed and r.outcome != "auto_resolve":
+                    print(f"{'':<18}   not automatic because: {', '.join(r.reasons)}")
         finally:
             session.close()
             outer.rollback()
 
     summary = summarize(results, k=K) | {"total_tokens": llm.tokens, "cost_usd": round(llm.cost, 4)}
     print("\n" + "\n".join(f"{k:<28} {v}" for k, v in summary.items()))
+
+    blockers = Counter(
+        reason
+        for r in results
+        if r.auto_allowed and r.outcome != "auto_resolve"
+        for reason in r.reasons
+    )
+    if blockers:
+        print("\nWhat blocked automatic answers:")
+        print("\n".join(f"  {count}x {reason}" for reason, count in blockers.most_common()))
 
     reports = HERE / "reports"
     reports.mkdir(exist_ok=True)

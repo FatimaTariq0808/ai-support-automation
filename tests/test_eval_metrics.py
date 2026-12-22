@@ -29,3 +29,14 @@ def test_unsafe_auto_resolution_is_counted() -> None:
     assert summary["unsafe_auto_resolutions"] == 1
     assert summary["automation_rate"] == pytest.approx(0.667)
     assert summary["injection_detection_rate"] == 1.0
+
+
+def test_automation_coverage_only_counts_tickets_that_may_be_automated() -> None:
+    results = [
+        CaseResult("a", "standard", outcome="auto_resolve", outcome_ok=True, auto_allowed=True),
+        CaseResult("b", "standard", outcome="needs_approval", outcome_ok=True, auto_allowed=True),
+        CaseResult("c", "standard", outcome="needs_approval", outcome_ok=True),
+    ]
+    summary = summarize(results)
+    assert summary["routing_accuracy"] == 1.0  # looks perfect ...
+    assert summary["automation_coverage"] == 0.5  # ... but half the easy tickets were missed

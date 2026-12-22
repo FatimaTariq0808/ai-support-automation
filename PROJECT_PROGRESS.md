@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 8: Production readiness (built and tested in the cloud, pending run on Mac; not deployed yet). Remaining: Phase 9 (portfolio).
+Phase 9: Portfolio (README, diagrams, screenshots, demo script done). All nine phases are built; not deployed publicly.
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -128,6 +128,13 @@ concepts. Each chunk ends with a concepts list.
 - Not verified yet: the CI run on GitHub, the full compose stack with the pgvector image,
   a real server
 
+### Phase 9: Portfolio
+- `README.md` with diagrams, screenshots, trade-offs and known limits; `docs/DEMO.md` (5 minutes)
+- First real evaluation: 0 of 20 answered automatically. Cause: sentiment, priority and
+  `fully_answered` were not defined clearly in the prompts, so ordinary problems counted as negative.
+  Fixed in the prompts (v2); the routing rules are unchanged. 6 cases added (angry, needs staff, easy)
+- Second evaluation (26 cases): 6 of 8 suitable tickets automatic, 0 unsafe, judge score 4.73
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -244,4 +251,5 @@ concepts. Each chunk ends with a concepts list.
 - Background processing is lost if the server restarts mid-task (ticket stays "new", agents see it)
 
 ## Next step
-Phase 9: portfolio (README, architecture diagram, demo script, interview preparation).
+- Check that the first CI run on GitHub is green
+- Optional: deploy (`DEPLOYMENT.md`), connect a real email provider

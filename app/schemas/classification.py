@@ -25,7 +25,9 @@ class TicketClassification(BaseModel):
 
     category: TicketCategory
     priority: TicketPriority
-    sentiment: Sentiment
+    sentiment: Sentiment = Field(
+        description="The customer's tone towards us, not whether they have a problem."
+    )
     can_automate: bool = Field(
         description="True only if a standard documented answer can fully resolve it."
     )

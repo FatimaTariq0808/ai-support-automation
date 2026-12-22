@@ -49,7 +49,7 @@ def test_classify_stores_result_and_triages(client: TestClient, fake_llm: FakeLL
     assert ai["result"]["extracted"]["order_id"] == "INV-2026-1201"
     assert ai["guardrail_overrides"] == []
     assert ai["input_tokens"] == 850
-    assert ai["prompt_version"] == "classification-v1"
+    assert ai["prompt_version"] == "classification-v2"
 
 
 def test_prompt_contains_ticket_as_delimited_data_without_pii(

@@ -8,6 +8,6 @@ class DraftReplyLLM(BaseModel):
 
     reply: str = Field(max_length=3000, description="The email reply to the customer.")
     fully_answered: bool = Field(
-        description="True only if the documents fully answer the customer's issue."
+        description="True only if the reply gives the documented answer or complete self-service steps."
     )
     cited_chunk_ids: list[str] = Field(description="IDs of the documents used for the reply.")

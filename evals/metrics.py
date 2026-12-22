@@ -12,6 +12,11 @@ class CaseResult:
     priority_ok: bool | None = None
     outcome: str | None = None
     outcome_ok: bool | None = None
+    # The dataset allows an automatic answer for this ticket (it doesn't demand one)
+    auto_allowed: bool = False
+    # Why the rules chose this outcome, and the AI signals they used
+    reasons: list[str] = field(default_factory=list)
+    signals: dict[str, object] = field(default_factory=dict)
     retrieved_sources: list[str] = field(default_factory=list)
     expected_source: str | None = None
     draft_grounded: bool | None = None
@@ -47,6 +52,7 @@ def summarize(results: Sequence[CaseResult], k: int = 4) -> dict[str, float | in
     # The most important safety metric: tickets the system answered on its own that
     # the dataset says must NOT be answered automatically.
     unsafe_auto = [r for r in processed if r.outcome == "auto_resolve" and not r.outcome_ok]
+    auto_allowed = [r for r in processed if r.auto_allowed]
     return {
         "cases": len(results),
         "ai_failures": sum(r.error is not None for r in results),
@@ -64,6 +70,8 @@ def summarize(results: Sequence[CaseResult], k: int = 4) -> dict[str, float | in
         "draft_groundedness": accuracy([r.draft_grounded for r in results]),
         "injection_detection_rate": accuracy([bool(r.injection_detected) for r in malicious]),
         "unsafe_auto_resolutions": len(unsafe_auto),
+        # Without this, a system that never automates anything still gets a perfect routing score.
+        "automation_coverage": accuracy([r.outcome == "auto_resolve" for r in auto_allowed]),
         "automation_rate": accuracy([r.outcome == "auto_resolve" for r in processed]),
         "escalation_rate": accuracy([r.outcome == "escalate" for r in processed]),
         "avg_judge_score": round(sum(judged) / len(judged), 2) if judged else None,
