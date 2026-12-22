@@ -12,6 +12,7 @@ from app.core.exceptions import ConflictError
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
 from app.models.ticket import Ticket
 from app.schemas.classification import TicketClassification
+from app.services import audit_service
 from app.services.llm_service import LLMClient
 from app.services.ticket_service import TicketService
 
@@ -152,8 +153,23 @@ class ClassificationService:
             "output_tokens": result.usage.output_tokens,
             "classified_at": datetime.now(UTC).isoformat(),
         }
+        audit_service.record(
+            self.session,
+            ticket_id=ticket.id,
+            actor=audit_service.AI,
+            action="classified",
+            details={
+                "category": final.category,
+                "priority": final.priority,
+                "requires_human": final.requires_human,
+                "can_automate": final.can_automate,
+                "confidence": final.confidence,
+                "guardrail_overrides": overrides,
+                "model": result.usage.model,
+            },
+        )
         if ticket.status == TicketStatus.NEW:
-            ticket.status = TicketStatus.TRIAGED
+            self.tickets.change_status(ticket, TicketStatus.TRIAGED, actor=audit_service.AI)
 
         self.session.commit()
         self.session.refresh(ticket)

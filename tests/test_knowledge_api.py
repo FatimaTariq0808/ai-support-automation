@@ -169,7 +169,7 @@ def test_upload_markdown_file(client: TestClient, fake_embedder: FakeEmbeddingCl
 
     assert response.status_code == 201
     assert response.json()["source"] == "billing_faq.md"  # path stripped
-    assert response.json()["title"] == "Billing Faq"
+    assert response.json()["title"] == "Billing FAQ"  # taken from the first heading
 
 
 @pytest.mark.parametrize(

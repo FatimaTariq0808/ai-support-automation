@@ -6,6 +6,8 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.services.approval_service import ApprovalService
+from app.services.automation_service import AutomationService
 from app.services.classification_service import ClassificationService
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import (
@@ -52,3 +54,21 @@ def get_retrieval_service(
 
 
 RetrievalServiceDep = Annotated[RetrievalService, Depends(get_retrieval_service)]
+
+
+def get_automation_service(
+    db: DbSession,
+    knowledge: KnowledgeServiceDep,
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+) -> AutomationService:
+    return AutomationService(db, llm, knowledge)
+
+
+AutomationServiceDep = Annotated[AutomationService, Depends(get_automation_service)]
+
+
+def get_approval_service(db: DbSession) -> ApprovalService:
+    return ApprovalService(db)
+
+
+ApprovalServiceDep = Annotated[ApprovalService, Depends(get_approval_service)]

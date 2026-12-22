@@ -39,3 +39,15 @@ class Sentiment(StrEnum):
     POSITIVE = "positive"
     NEUTRAL = "neutral"
     NEGATIVE = "negative"
+
+
+class ApprovalDecision(StrEnum):
+    APPROVED = "approved"          # sent as drafted
+    EDITED = "edited"              # sent after the agent changed it
+    REJECTED = "rejected"          # not sent; ticket goes to a human team
+
+
+class RoutingOutcome(StrEnum):
+    AUTO_RESOLVE = "auto_resolve"            # low-risk, grounded: sent automatically
+    NEEDS_APPROVAL = "needs_approval"        # draft waits for an agent
+    ESCALATE = "escalate"                    # straight to a human team, no AI reply

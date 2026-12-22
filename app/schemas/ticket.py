@@ -45,6 +45,7 @@ class TicketRead(BaseModel):
     status: TicketStatus
     ai_classification: dict[str, Any] | None
     ai_response: str | None
+    ai_response_meta: dict[str, Any] | None
     assigned_team: SupportTeam | None
     assigned_agent: str | None
     created_at: datetime

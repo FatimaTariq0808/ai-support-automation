@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 4: Knowledge base and RAG (built, pending live check on Mac). Next: Phase 5, complete support automation.
+Phase 5: Complete support automation (built, pending live check on Mac). Next: Phase 6, evaluation and reliability.
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -56,6 +56,32 @@ concepts. Each chunk ends with a concepts list.
 - 5 fictional Nimbus Cloud articles in `knowledge_base/` + `python -m scripts.seed_knowledge`
 - Tests: fake bag-of-words embedder on real pgvector, fake LLM; live RAG tests opt-in
 
+- Verified live on 2026-12-22: reset-link question answered from the right section with citations
+
+### Phase 5: Complete support automation
+- `POST /tickets/{id}/process`: classify -> early escalation check -> retrieve + draft
+  reply -> route -> auto-send / approval queue / escalation (deterministic pipeline)
+- Reply drafting grounded in the knowledge base, citations verified, regex safety net
+  against promising refunds/credits/account changes
+- Routing rules: team by category; auto-resolve only if category in allowlist
+  (account_access, technical, general), low/medium priority, not negative, automatable,
+  no human required, grounded and fully answered draft, no safety flags
+- Critical / prompt-injection tickets escalate before any draft is written
+- AI outage -> ticket escalated to a human (fallback); missing config -> 503
+- Approval queue: `GET /approvals/pending`, `POST /approvals/{id}/approve` (optional
+  edit), `POST /approvals/{id}/reject`; decisions stored with the original AI draft
+- Append-only audit trail for every action (`GET /tickets/{id}/audit`)
+- Simulated sending: replies stored in `outbound_messages` (`GET /tickets/{id}/messages`)
+
+### Support console UI
+- Plain HTML/CSS/JS in `app/static/`, served by FastAPI at `/ui` (`/` redirects there)
+- Tickets list + filters, ticket detail (AI analysis, guardrails, routing reasons, draft,
+  sources, simulated messages, approvals, audit trail), process/classify, status, assign
+- Approval queue with approve / edit & send / reject
+- New-ticket form with example scenarios (reset link, refund, hacked account, injection)
+- Knowledge base: ask with sources, upload .md/.txt, list, delete
+- Untrusted text rendered only as text nodes (XSS-safe), no inline handlers (tested)
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -81,6 +107,12 @@ concepts. Each chunk ends with a concepts list.
 - `app/api/routes/knowledge.py`: `/knowledge/documents`, `/upload`, `/search`, `/ask`
 - `knowledge_base/*.md`: fictional support articles; `scripts/seed_knowledge.py`: loader
 - `tests/test_chunking.py`, `tests/test_knowledge_api.py`
+- `app/models/audit.py`: audit events, approval records, outbound messages
+- `app/schemas/response.py`, `app/schemas/approval.py`
+- `app/services/response_service.py` (drafting), `escalation_service.py` (routing rules),
+  `automation_service.py` (pipeline), `approval_service.py`, `audit_service.py`, `outbox_service.py`
+- `app/api/routes/approvals.py`; `tests/test_automation.py`
+- `app/static/index.html`, `app.js`, `styles.css`: support console; `tests/test_ui.py`
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
@@ -94,7 +126,7 @@ concepts. Each chunk ends with a concepts list.
 - Start database: `docker compose up -d`
 - Apply migrations: `alembic upgrade head`
 - New migration from model changes: `alembic revision --autogenerate -m "..."`
-- Run API (dev): `fastapi dev app/main.py` (Swagger: http://127.0.0.1:8000/docs)
+- Run API (dev): `fastapi dev app/main.py` (UI: http://127.0.0.1:8000/ui, Swagger: /docs)
 - Run tests: `python -m pytest -v` (creates `support_automation_test` automatically)
 - Seed knowledge base (real embeddings): `python -m scripts.seed_knowledge`
 - Live OpenAI tests (costs a few cents at most): `RUN_LIVE_LLM_TESTS=1 python -m pytest -m live -v -s`
@@ -119,10 +151,18 @@ concepts. Each chunk ends with a concepts list.
 - Retrieval threshold (`RETRIEVAL_MIN_SCORE`) to avoid feeding weak context to the LLM
 - Citations are verified in code; an uncited answer is never shown as an answer
 
+- Pipeline is a fixed sequence, not an agent: predictable, testable, auditable
+- Money-related categories always need a human, whatever the AI says
+- Audit details contain labels/IDs/reasons only, never message text or emails
+- Sending is simulated (outbox table) until a real provider is connected
+
+- UI without a frontend framework or build step: one origin, no CORS, nothing extra
+  to install; a React app would be the next step only if the UI grows a lot
+
 ## Outstanding issues
 - No authentication yet (planned: Phase 8, roles agent/admin)
-- No audit log yet (planned with approvals, Phase 5)
+- `agent_id` comes from the request body until authentication exists (Phase 8)
 - Knowledge endpoints are unauthenticated until Phase 8 (should be admin-only)
 
 ## Next step
-Phase 5: response generation for tickets (using RAG), routing, human approval, audit trail.
+Phase 6: evaluation dataset and metrics, structured logging, request IDs, cost tracking.

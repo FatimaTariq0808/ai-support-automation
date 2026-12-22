@@ -36,17 +36,25 @@ def make_classification(**overrides: Any) -> TicketClassification:
 
 @dataclass
 class FakeLLMClient:
+    """`result`/`error` apply to every call; `by_schema` lets one fake answer several
+    different prompts (e.g. classification AND reply drafting) in the same workflow.
+    A `by_schema` value may be a model, an exception, or a function of the prompt."""
+
     result: BaseModel | None = None
     error: Exception | None = None
+    by_schema: dict[type, Any] = field(default_factory=dict)
     calls: list[dict[str, Any]] = field(default_factory=list)
 
     def parse(self, *, instructions: str, input_text: str, schema: type) -> StructuredResult:
         self.calls.append({"instructions": instructions, "input_text": input_text, "schema": schema})
-        if self.error is not None:
-            raise self.error
-        assert self.result is not None
+        answer: Any = self.by_schema.get(schema, self.error or self.result)
+        if callable(answer) and not isinstance(answer, BaseModel):
+            answer = answer(input_text)
+        if isinstance(answer, Exception):
+            raise answer
+        assert answer is not None, f"FakeLLMClient has no answer for {schema.__name__}"
         return StructuredResult(
-            data=self.result,
+            data=answer,
             usage=LLMUsage(model="fake-model", input_tokens=850, output_tokens=120),
         )
 

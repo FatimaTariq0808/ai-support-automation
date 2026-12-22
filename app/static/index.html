@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Support Console</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">☁</span> Nimbus Support Console <span class="tag">demo · fictional data</span></div>
+    <nav class="tabs" id="tabs">
+      <button data-view="tickets" class="active">Tickets</button>
+      <button data-view="queue">Approval queue <span class="badge" id="queue-count">0</span></button>
+      <button data-view="new">New ticket</button>
+      <button data-view="knowledge">Knowledge base</button>
+    </nav>
+    <label class="agent">Agent ID <input id="agent-id" maxlength="64" placeholder="agent_1"></label>
+  </header>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Tickets -->
+  <main id="view-tickets" class="view">
+    <section class="panel list-panel">
+      <div class="toolbar">
+        <select id="filter-status">
+          <option value="">All statuses</option>
+          <option>new</option><option>triaged</option><option>awaiting_approval</option>
+          <option>escalated</option><option>resolved</option><option>closed</option>
+        </select>
+        <select id="filter-category">
+          <option value="">All categories</option>
+          <option>billing</option><option>technical</option><option>account_access</option>
+          <option>refund</option><option>subscription</option><option>general</option>
+        </select>
+        <button id="refresh" class="secondary">Refresh</button>
+      </div>
+      <table class="tickets">
+        <thead><tr><th>Subject</th><th>Status</th><th>Category</th><th>Priority</th><th>Team</th><th>Created</th></tr></thead>
+        <tbody id="ticket-rows"></tbody>
+      </table>
+      <p id="ticket-empty" class="muted" hidden>No tickets yet. Create one under “New ticket”.</p>
+    </section>
+    <section class="panel detail-panel" id="detail">
+      <p class="muted">Select a ticket to see the AI analysis, draft reply and audit trail.</p>
+    </section>
+  </main>
+
+  <!-- Approval queue -->
+  <main id="view-queue" class="view" hidden>
+    <section class="panel">
+      <h2>Drafts waiting for approval</h2>
+      <p class="muted">Oldest first. Open a ticket to review, edit, approve or reject the AI draft.</p>
+      <div id="queue-list" class="cards"></div>
+    </section>
+  </main>
+
+  <!-- New ticket -->
+  <main id="view-new" class="view" hidden>
+    <section class="panel narrow">
+      <h2>Submit a support ticket</h2>
+      <p class="muted">Simulates a customer writing in. Use fictional data only.</p>
+      <form id="new-ticket">
+        <div class="row">
+          <label>Customer ID <input name="customer_id" required pattern="[A-Za-z0-9_\-]+" maxlength="64" value="cust_1001"></label>
+          <label>Customer email <input name="customer_email" type="email" required value="jane.doe@example.com"></label>
+        </div>
+        <label>Subject <input name="subject" required minlength="3" maxlength="200"></label>
+        <label>Description <textarea name="description" rows="6" required minlength="10" maxlength="5000"></textarea></label>
+        <label class="check"><input type="checkbox" name="process" checked> Run AI workflow immediately (classify → retrieve → draft → route)</label>
+        <div class="examples">Examples:
+          <button type="button" class="link" data-example="reset">Expired reset link</button>
+          <button type="button" class="link" data-example="refund">Refund request</button>
+          <button type="button" class="link" data-example="hacked">Hacked account</button>
+          <button type="button" class="link" data-example="injection">Prompt injection</button>
+        </div>
+        <button type="submit" id="submit-ticket">Submit ticket</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Knowledge base -->
+  <main id="view-knowledge" class="view" hidden>
+    <section class="panel">
+      <h2>Ask the knowledge base</h2>
+      <form id="ask-form" class="inline">
+        <input name="question" required minlength="3" maxlength="2000" placeholder="e.g. My reset link says it has expired, what should I do?">
+        <button type="submit">Ask</button>
+      </form>
+      <div id="ask-result"></div>
+    </section>
+    <section class="panel">
+      <h2>Documents</h2>
+      <form id="upload-form" class="inline">
+        <input type="file" name="file" accept=".md,.txt" required>
+        <select name="category">
+          <option value="">No category</option>
+          <option>billing</option><option>technical</option><option>account_access</option>
+          <option>refund</option><option>subscription</option><option>general</option>
+        </select>
+        <button type="submit">Upload</button>
+      </form>
+      <table class="docs">
+        <thead><tr><th>Title</th><th>Source</th><th>Category</th><th>Chunks</th><th></th></tr></thead>
+        <tbody id="doc-rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -15,10 +15,13 @@ from app.models.enums import TicketCategory
 from app.models.ticket import Ticket
 from app.schemas.classification import TicketClassification
 from app.schemas.knowledge import DocumentCreate
+from app.schemas.ticket import TicketCreate
 from app.services.classification_service import INSTRUCTIONS, build_ticket_input
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import get_embedding_client, get_llm_client
+from app.services.automation_service import AutomationService
 from app.services.retrieval_service import RetrievalService
+from app.services.ticket_service import TicketService
 
 KB = Path(__file__).resolve().parent.parent / "knowledge_base"
 
@@ -52,10 +55,10 @@ def test_real_model_classifies_a_refund_request() -> None:
 
 @pytest.fixture
 def live_knowledge(db_session: Session) -> KnowledgeService:
-    """Real embeddings of two fictional articles, stored in the (rolled back) test DB."""
+    """Real embeddings of all fictional articles, stored in the (rolled back) test DB."""
     service = KnowledgeService(db_session, get_embedding_client())
-    for name in ["refund_policy.md", "subscription_plans.md"]:
-        text = (KB / name).read_text()
+    for path in sorted(KB.glob("*.md")):
+        name, text = path.name, path.read_text()
         service.ingest(DocumentCreate(title=text.splitlines()[0][2:], content=text, source=name))
     return service
 
@@ -78,3 +81,48 @@ def test_real_rag_admits_when_information_is_missing(live_knowledge: KnowledgeSe
 
     print("\n", answer.model_dump_json(indent=2))
     assert answer.answerable is False
+
+
+
+@pytest.mark.parametrize(
+    ("subject", "description", "expected_status"),
+    [
+        (
+            "Reset link expired",
+            "My password reset link says it has expired. I clicked it from my work email.",
+            {"resolved", "awaiting_approval"},
+        ),
+        (
+            "Refund for annual plan",
+            "I bought the annual Pro plan 3 days ago by mistake. Please give me my money back.",
+            {"awaiting_approval"},
+        ),
+        (
+            "Someone deleted my files!!",
+            "I see logins from another country and all my files are gone. My account was hacked.",
+            {"escalated"},
+        ),
+    ],
+)
+def test_real_end_to_end_workflow(
+    db_session: Session,
+    live_knowledge: KnowledgeService,
+    subject: str,
+    description: str,
+    expected_status: set[str],
+) -> None:
+    ticket = TicketService(db_session).create(
+        TicketCreate(
+            customer_id="cust_live",
+            customer_email="test.customer@example.com",
+            subject=subject,
+            description=description,
+        )
+    )
+
+    result = AutomationService(db_session, get_llm_client(), live_knowledge).process(ticket.id)
+
+    print(f"\n[{subject}] -> {result.status}, team={result.assigned_team}")
+    print("routing:", (result.ai_response_meta or {}).get("routing"))
+    print("draft:\n", result.ai_response)
+    assert result.status in expected_status

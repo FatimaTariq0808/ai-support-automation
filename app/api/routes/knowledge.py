@@ -63,12 +63,20 @@ async def upload_document(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "File is not UTF-8 text") from exc
 
     payload = DocumentCreate(
-        title=title or PurePath(filename).stem.replace("_", " ").title(),
+        title=title or _title_from(text) or PurePath(filename).stem.replace("_", " ").title(),
         content=text,
         source=filename,
         category=category,
     )
     return to_read(service.ingest(payload))
+
+
+def _title_from(text: str) -> str | None:
+    """Use the first Markdown heading ("# Title") as the document title, if present."""
+    first_line = text.lstrip().split("\n", 1)[0]
+    if not first_line.startswith("#"):
+        return None
+    return first_line.lstrip("#").strip()[:200] or None
 
 
 @router.get("/documents", response_model=list[DocumentRead])

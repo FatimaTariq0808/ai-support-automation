@@ -5,8 +5,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import ClassificationServiceDep, TicketServiceDep
+from app.api.deps import (
+    ApprovalServiceDep,
+    AutomationServiceDep,
+    ClassificationServiceDep,
+    DbSession,
+    TicketServiceDep,
+)
 from app.models.enums import TicketCategory, TicketPriority, TicketStatus
+from app.schemas.approval import ApprovalRecordRead, AuditEventRead, OutboundMessageRead
 from app.schemas.ticket import (
     TicketAssignment,
     TicketCreate,
@@ -14,6 +21,7 @@ from app.schemas.ticket import (
     TicketRead,
     TicketStatusUpdate,
 )
+from app.services import audit_service
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -72,3 +80,30 @@ def classify_ticket(ticket_id: uuid.UUID, service: ClassificationServiceDep) -> 
     extracted facts). Business guardrails are applied on top of the model's answer.
     Returns 503 if the AI service is unavailable; the ticket is then left unchanged."""
     return TicketRead.model_validate(service.classify(ticket_id))
+
+
+@router.post("/{ticket_id}/process", response_model=TicketRead)
+def process_ticket(ticket_id: uuid.UUID, service: AutomationServiceDep) -> TicketRead:
+    """Run the full L1 workflow: classify, retrieve knowledge, draft a reply and route
+    the ticket (auto-resolve only low-risk cases, otherwise approval or escalation).
+    If the AI is unavailable, the ticket is escalated to a human instead."""
+    return TicketRead.model_validate(service.process(ticket_id))
+
+
+@router.get("/{ticket_id}/audit", response_model=list[AuditEventRead])
+def ticket_audit_trail(
+    ticket_id: uuid.UUID, db: DbSession, service: TicketServiceDep
+) -> list[AuditEventRead]:
+    service.get(ticket_id)  # 404 if unknown
+    return [AuditEventRead.model_validate(e) for e in audit_service.list_for_ticket(db, ticket_id)]
+
+
+@router.get("/{ticket_id}/approvals", response_model=list[ApprovalRecordRead])
+def ticket_approvals(ticket_id: uuid.UUID, service: ApprovalServiceDep) -> list[ApprovalRecordRead]:
+    return [ApprovalRecordRead.model_validate(a) for a in service.history(ticket_id)]
+
+
+@router.get("/{ticket_id}/messages", response_model=list[OutboundMessageRead])
+def ticket_messages(ticket_id: uuid.UUID, service: ApprovalServiceDep) -> list[OutboundMessageRead]:
+    """Replies 'sent' to the customer. SIMULATED: stored here, never actually emailed."""
+    return [OutboundMessageRead.model_validate(m) for m in service.messages(ticket_id)]

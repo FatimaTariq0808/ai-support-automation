@@ -31,6 +31,8 @@ class Ticket(Base):
     # Raw, validated AI output (filled in Phase 3) and the suggested reply (Phase 5).
     ai_classification: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     ai_response: Mapped[str | None] = mapped_column(Text)
+    # Draft metadata: sources used, safety flags, routing decision, model and tokens.
+    ai_response_meta: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     assigned_team: Mapped[SupportTeam | None] = mapped_column(str_enum(SupportTeam))
     assigned_agent: Mapped[str | None] = mapped_column(String(64))

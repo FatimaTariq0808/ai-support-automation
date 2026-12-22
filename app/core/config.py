@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 4
     retrieval_min_score: float = 0.3
 
+    # Automation policy: only these low-risk categories may ever be answered without a
+    # human. Money-related categories (billing, refund, subscription) are deliberately absent.
+    auto_resolve_enabled: bool = True
+    auto_resolve_categories: list[str] = ["account_access", "technical", "general"]
+
     # Below this model confidence, a human must review the classification.
     classification_min_confidence: float = 0.7
 
