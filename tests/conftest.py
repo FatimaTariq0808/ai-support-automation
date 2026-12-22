@@ -22,6 +22,7 @@ from app.core import rate_limit
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import app
+from app.services.event_service import NullEventPublisher, get_event_publisher
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -78,6 +79,8 @@ def db_session(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def client(db_session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
+    # Never send real events to n8n from tests, even if .env configures a webhook URL.
+    app.dependency_overrides[get_event_publisher] = NullEventPublisher
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

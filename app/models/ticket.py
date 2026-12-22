@@ -19,6 +19,9 @@ class Ticket(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     customer_id: Mapped[str] = mapped_column(String(64), index=True)
     customer_email: Mapped[str] = mapped_column(String(320))
+    # ID from the source system (e.g. an email's Message-ID). Unique, so a message that is
+    # delivered twice creates only one ticket (idempotency).
+    external_ref: Mapped[str | None] = mapped_column(String(255), unique=True, default=None)
     subject: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text)
 

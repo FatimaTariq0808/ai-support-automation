@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.routes import analytics, approvals, knowledge, support, tickets
+from app.api.routes import analytics, approvals, integrations, knowledge, support, tickets
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.logging import configure_logging
@@ -37,6 +37,7 @@ app.include_router(knowledge.router)
 app.include_router(approvals.router)
 app.include_router(analytics.router)
 app.include_router(support.router)
+app.include_router(integrations.router)
 
 # Support console (plain HTML/JS, no build step), served by the same app: no CORS needed.
 app.mount("/ui", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="ui")

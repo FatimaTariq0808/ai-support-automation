@@ -429,5 +429,13 @@ setInterval(() => {
   else if (state.view === "tickets") { loadTickets(); refreshQueueCount(); }
 }, 30000);
 
+// Deep links from alerts (Slack, email): /ui/#ticket=<id> opens that ticket directly.
+function openFromHash() {
+  const match = location.hash.match(/^#ticket=([0-9a-f-]{36})$/i);
+  if (match) openTicket(match[1]);
+  return Boolean(match);
+}
+window.addEventListener("hashchange", openFromHash);
+
 checkHealth();
-show("dashboard");
+if (!openFromHash()) show("dashboard");

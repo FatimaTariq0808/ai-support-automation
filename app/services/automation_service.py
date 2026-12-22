@@ -25,6 +25,7 @@ from app.services.escalation_service import (
     needs_immediate_escalation,
     route,
 )
+from app.services.event_service import EventPublisher, NullEventPublisher, publish_for_ticket
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import LLMClient, LLMError, LLMNotConfiguredError
 from app.services.response_service import PROMPT_VERSION, DraftResult, ResponseService
@@ -34,8 +35,15 @@ logger = logging.getLogger(__name__)
 
 
 class AutomationService:
-    def __init__(self, session: Session, llm: LLMClient, knowledge: KnowledgeService) -> None:
+    def __init__(
+        self,
+        session: Session,
+        llm: LLMClient,
+        knowledge: KnowledgeService,
+        events: EventPublisher | None = None,
+    ) -> None:
         self.session = session
+        self.events = events or NullEventPublisher()
         self.tickets = TicketService(session)
         self.classifier = ClassificationService(session, llm)
         self.responder = ResponseService(knowledge, llm)
@@ -43,7 +51,10 @@ class AutomationService:
     def process(self, ticket_id: uuid.UUID) -> Ticket:
         token = ticket_id_var.set(str(ticket_id))  # links logs + AI usage to this ticket
         try:
-            return self._process(ticket_id)
+            ticket = self._process(ticket_id)
+            # After the commit: alert people (via n8n) if the ticket now needs them.
+            publish_for_ticket(self.events, ticket)
+            return ticket
         finally:
             ticket_id_var.reset(token)
 

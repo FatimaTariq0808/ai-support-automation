@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.db.session import get_db
 from app.services.approval_service import ApprovalService
 from app.services.automation_service import AutomationService
+from app.services.event_service import EventPublisher, get_event_publisher
 from app.services.classification_service import ClassificationService
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import (
@@ -76,9 +77,12 @@ RetrievalServiceDep = Annotated[RetrievalService, Depends(get_retrieval_service)
 
 
 def get_automation_service(
-    db: DbSession, knowledge: KnowledgeServiceDep, llm: TrackedLLM
+    db: DbSession,
+    knowledge: KnowledgeServiceDep,
+    llm: TrackedLLM,
+    events: Annotated[EventPublisher, Depends(get_event_publisher)],
 ) -> AutomationService:
-    return AutomationService(db, llm, knowledge)
+    return AutomationService(db, llm, knowledge, events)
 
 
 AutomationServiceDep = Annotated[AutomationService, Depends(get_automation_service)]

@@ -41,8 +41,8 @@ class TicketService:
         self.session = session
         self.tickets = TicketRepository(session)
 
-    def create(self, data: TicketCreate) -> Ticket:
-        ticket = Ticket(**data.model_dump(), status=TicketStatus.NEW)
+    def create(self, data: TicketCreate, external_ref: str | None = None) -> Ticket:
+        ticket = Ticket(**data.model_dump(), status=TicketStatus.NEW, external_ref=external_ref)
         self.tickets.add(ticket)
         audit_service.record(
             self.session, ticket_id=ticket.id, actor=audit_service.SYSTEM, action="ticket_created"

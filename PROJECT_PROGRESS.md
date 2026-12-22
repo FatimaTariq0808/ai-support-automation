@@ -1,7 +1,7 @@
 # Project Progress: AI Customer Support Automation
 
 ## Current phase
-Phase 6: Evaluation and reliability + friendlier UI (built and tested in the cloud, 92 passed / 6 live skipped; pending run on Mac). Remaining: Phase 7 (n8n), 8 (production), 9 (portfolio).
+Phase 7: n8n workflow automation (built; all 4 workflows run end to end in the cloud against n8n 2.49.9; 103 tests pass). Remaining: Phase 8 (production), 9 (portfolio).
 
 ## Working mode
 Since Phase 2, Claude writes and tests the code; Fatima reviews it and asks about
@@ -105,6 +105,16 @@ concepts. Each chunk ends with a concepts list.
 - Public API `/support/tickets` exposes only a minimal customer view (no AI internals);
   wrong email and unknown ticket both return 404 so nothing can be probed
 
+### Phase 7: n8n workflow automation
+- `/integrations/*` endpoints for trusted tools, protected by `X-API-Key` (constant-time compare)
+  - `POST /integrations/email`: email to ticket, idempotent via the email's Message-ID
+    (`tickets.external_ref` unique column); pseudonymous `email_<hash>` customer IDs
+  - `GET /integrations/approvals/stale` and `GET /integrations/digest`: data + ready-to-post text
+- App to n8n events (`ticket.escalated`, `ticket.needs_approval`) after commit, with a shared
+  token, 3 s timeout, one retry, never breaks processing; minimal payload (no email/message)
+- Console deep links `/ui/#ticket=<id>` used in alerts
+- n8n service in docker-compose (profile `n8n`), 4 workflows in `n8n/workflows/`, guide in `n8n/README.md`
+
 ## Files
 - `app/main.py`: app, routers, exception handlers, `/health`
 - `app/core/config.py`: settings; `app/core/exceptions.py`: domain errors
@@ -143,6 +153,9 @@ concepts. Each chunk ends with a concepts list.
 - `app/api/routes/support.py`, `app/schemas/support.py`: public customer endpoints
 - `evals/dataset.jsonl`, `metrics.py`, `run.py`: offline evaluation
 - `tests/test_reliability.py`, `test_eval_metrics.py`, `test_support_portal.py`
+- `app/core/security.py`, `app/api/routes/integrations.py`, `app/schemas/integration.py`,
+  `app/services/integration_service.py`, `app/services/event_service.py`; `tests/test_integrations.py`
+- `n8n/workflows/*.json`, `n8n/README.md`
 
 ## Dependencies
 - Production: fastapi[standard]==0.168.4, pydantic-settings==2.16.4,
@@ -163,6 +176,7 @@ concepts. Each chunk ends with a concepts list.
 - AI evaluation (real API, roughly 5-10 cents): `python -m evals.run` (`--no-judge`, `--limit 5`);
   report saved in `evals/reports/`
 - Customer help page: http://127.0.0.1:8000/help
+- n8n: `docker compose --profile n8n up -d`, then see `n8n/README.md`
 
 ## Key decisions
 - Python 3.13, PostgreSQL 17, pgvector in Postgres (no separate vector DB)
@@ -197,6 +211,10 @@ concepts. Each chunk ends with a concepts list.
 - Rate limiter is in memory: fine for one instance, needs Redis with several instances
 - Cost is an estimate from a price table in settings; the provider's bill is the truth
 
+- n8n moves data and runs schedules; business rules stay in Python (tested, versioned)
+- n8n reads secrets from env vars (single user); n8n credentials for a shared instance
+- Idempotent intake via a unique constraint, not just a check: safe under concurrent retries
+
 ## Outstanding issues
 - Background processing is lost if the server restarts mid-task (ticket stays "new", agents see it)
 - No authentication yet (planned: Phase 8, roles agent/admin)
@@ -204,4 +222,4 @@ concepts. Each chunk ends with a concepts list.
 - Knowledge endpoints are unauthenticated until Phase 8 (should be admin-only)
 
 ## Next step
-Phase 7: n8n workflows (e.g. email intake, Slack alert on escalations, daily summary) calling this API.
+Phase 8: production readiness (Dockerfile for the API, agent logins and roles, CI with GitHub Actions, deployment).

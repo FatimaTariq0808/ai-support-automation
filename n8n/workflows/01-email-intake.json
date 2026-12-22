@@ -1,0 +1,128 @@
+{
+  "id": "cac54c91961a5595",
+  "name": "Support: email intake",
+  "active": false,
+  "nodes": [
+    {
+      "id": "d42e5e56-6392-59db-bbb7-95c668c9d8aa",
+      "name": "New customer email (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "disabled": true,
+      "notes": "Enable after adding IMAP credentials for the support mailbox.",
+      "parameters": {
+        "format": "simple",
+        "options": {}
+      }
+    },
+    {
+      "id": "f86ccf24-84dd-5cdf-9995-2d1411a71d25",
+      "name": "Test: simulated email (webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "646f0954-0c58-57b1-8d0e-b8ea63cd59b8",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbound-email",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "701ec7d0-3381-5e55-a863-8ac84e87e6f3",
+      "name": "Map email to API format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        110
+      ],
+      "parameters": {
+        "jsCode": "// Accepts both the IMAP trigger's output and the test webhook's JSON body.\nreturn $input.all().map(({ json }) => {\n  const src = json.body && typeof json.body === 'object' ? json.body : json;\n  const fromRaw = String(src.from ?? '');\n  const angle = fromRaw.match(/<([^>]+)>/);\n  const fromEmail = (angle ? angle[1] : fromRaw).trim();\n  // Message-ID makes intake idempotent: the API ignores an email it has already seen.\n  const messageId = src.messageId ?? src.metadata?.['message-id'] ??\n    `${fromEmail}|${src.date ?? ''}|${src.subject ?? ''}`.slice(0, 255);\n  return { json: {\n    message_id: messageId,\n    from_email: fromEmail,\n    subject: src.subject ?? '',\n    body: src.textPlain ?? src.text ?? '',\n  } };\n});"
+      }
+    },
+    {
+      "id": "a6e5578a-b222-5963-86d6-03cca76acdb9",
+      "name": "Create ticket (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        110
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPPORT_API_URL }}/integrations/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.SUPPORT_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New customer email (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Map email to API format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test: simulated email (webhook)": {
+      "main": [
+        [
+          {
+            "node": "Map email to API format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map email to API format": {
+      "main": [
+        [
+          {
+            "node": "Create ticket (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

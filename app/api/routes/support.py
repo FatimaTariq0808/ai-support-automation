@@ -23,6 +23,7 @@ from app.schemas.support import PublicReply, PublicTicket
 from app.schemas.ticket import TicketCreate
 from app.services.approval_service import ApprovalService
 from app.services.automation_service import AutomationService
+from app.services.event_service import get_event_publisher
 from app.services.knowledge_service import KnowledgeService
 from app.services.llm_service import LLMError, get_embedding_client, get_llm_client
 from app.services.usage_service import TrackingEmbeddingClient, TrackingLLMClient, UsageRecorder
@@ -57,7 +58,9 @@ def process_in_background(ticket_id: uuid.UUID) -> None:
         embedder = TrackingEmbeddingClient(
             get_embedding_client(), recorder, settings.openai_embedding_model
         )
-        AutomationService(session, llm, KnowledgeService(session, embedder)).process(ticket_id)
+        AutomationService(
+            session, llm, KnowledgeService(session, embedder), get_event_publisher()
+        ).process(ticket_id)
     except LLMError as exc:
         logger.warning(
             "background_processing_skipped",

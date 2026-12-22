@@ -1,0 +1,188 @@
+{
+  "id": "ca1267d8c36b59d3",
+  "name": "Support: escalation and approval alerts",
+  "active": false,
+  "nodes": [
+    {
+      "id": "04dad3b6-8d06-5955-89b4-b4999bc7e3e1",
+      "name": "Event from support app",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "webhookId": "1adfff3e-5457-5a6e-8831-e41165d9e7da",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-events",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "804ad36c-a71e-590f-870b-b790df0a0215",
+      "name": "Token valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "3d00e553-d17b-5eb1-a5c5-4ecf654d9a68",
+              "leftValue": "={{ $json.headers['x-webhook-token'] }}",
+              "rightValue": "={{ $env.N8N_EVENTS_TOKEN }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "55e74563-8c44-5883-bbd0-a9eec62804e4",
+      "name": "Accept (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "dff7a2dd-4ca4-5203-bb72-a4d5df758a3d",
+      "name": "Reject (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": false } }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "cc47dc5d-db75-5d06-bf05-81b1de81a42f",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Turns an app event into a short Slack message. No customer email or message text\n// is ever included: the app only sends IDs, labels and the subject.\nreturn $input.all().map(({ json }) => {\n  const { type, data } = json.body;\n  const reasons = (data.reasons ?? []).map((r) => r.replaceAll('_', ' ')).join(', ');\n  const head = type === 'ticket.escalated'\n    ? `🚨 Escalated to ${data.team ?? 'support'}: \"${data.subject}\" (${data.priority ?? 'no'} priority)`\n    : `📝 AI reply waiting for approval (${data.team ?? 'support'}): \"${data.subject}\"`;\n  return { json: { text: `${head}\\nWhy: ${reasons || 'n/a'}\\nOpen: ${data.console_url}` } };\n});"
+      }
+    },
+    {
+      "id": "a8ab867c-6fde-574b-b354-f0f5668a6a66",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "Slack incoming webhook. Swap for an Email/Teams node if you prefer.",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Event from support app": {
+      "main": [
+        [
+          {
+            "node": "Token valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token valid?": {
+      "main": [
+        [
+          {
+            "node": "Accept (202)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept (202)": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

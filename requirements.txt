@@ -13,3 +13,7 @@ pgvector==0.5.1
 
 # LLM provider SDK (Responses API, structured outputs)
 openai==3.74.1
+
+# HTTP client for outgoing webhooks to n8n (already installed by fastapi[standard]; pinned
+# because our code uses it directly)
+httpx==0.29.0

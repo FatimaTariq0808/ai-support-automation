@@ -17,5 +17,33 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Workflow automation (Phase 7). Start with: docker compose --profile n8n up -d
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.9
+    container_name: support-n8n
+    profiles: ["n8n"]
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Europe/Berlin}
+      TZ: ${GENERIC_TIMEZONE:-Europe/Berlin}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      # Workflows read these with {{ $env.NAME }}. Fine for a single-user setup; with a
+      # shared n8n, store them as n8n credentials instead.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # The API runs on your Mac, outside Docker: host.docker.internal reaches it.
+      SUPPORT_API_URL: ${SUPPORT_API_URL:-http://host.docker.internal:8000}
+      SUPPORT_API_KEY: ${INTEGRATION_API_KEY}
+      N8N_EVENTS_TOKEN: ${N8N_EVENTS_TOKEN}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  n8n_data:

@@ -52,6 +52,17 @@ class Settings(BaseSettings):
     # Public ticket submission: max tickets per client IP per minute (simple abuse guard).
     ticket_submit_rate_per_minute: int = 10
 
+    # n8n / integrations (Phase 7)
+    # Key that n8n (or any trusted system) sends as X-API-Key to the /integrations endpoints.
+    # Unset = integrations disabled.
+    integration_api_key: SecretStr | None = None
+    # Where the app sends events (ticket escalated, reply needs approval). Unset = no events.
+    n8n_events_webhook_url: str | None = None
+    # Shared secret sent as X-Webhook-Token so n8n can reject calls that aren't from us.
+    n8n_events_token: SecretStr | None = None
+    # Public address of this app, used to build links in alerts.
+    public_base_url: str = "http://127.0.0.1:8000"
+
     # Below this model confidence, a human must review the classification.
     classification_min_confidence: float = 0.7
 

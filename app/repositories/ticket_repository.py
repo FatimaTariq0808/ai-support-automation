@@ -22,6 +22,9 @@ class TicketRepository:
     def get(self, ticket_id: uuid.UUID) -> Ticket | None:
         return self.session.get(Ticket, ticket_id)
 
+    def get_by_external_ref(self, external_ref: str) -> Ticket | None:
+        return self.session.scalar(select(Ticket).where(Ticket.external_ref == external_ref))
+
     def list(
         self,
         *,
